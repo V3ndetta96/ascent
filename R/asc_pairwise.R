@@ -9,6 +9,15 @@
 #' @param dim_retention Character. Method for dimensionality reduction.
 #' @param var_tol Numeric. Proportion of cumulative variance to retain. Default is 0.80.
 #' @param na.rm Logical. Remove missing values? Default is TRUE.
+#' @param correction Character. \code{"none"} (default) builds the PCoA on the
+#'   Gower dissimilarity, as in 0.1.1. \code{"sqrt"} uses its square root, which
+#'   Gower (1971) showed to be Euclidean for complete data with constant
+#'   weights (no negative eigenvalues). Recommended when the space quality is
+#'   below 0.80. Theoretical support only: its effect on the tests has not been
+#'   evaluated by simulation, and results with and without it are not comparable.
+#' @param type,weights Optional; passed unchanged to \code{\link[cluster]{daisy}}
+#'   (e.g. to declare asymmetric binary traits or to down-weight traits coded
+#'   in several columns). Default: not used.
 #'
 #' @note
 #' **Leverage direction:** In pairwise mode, leverage is computed from
@@ -39,14 +48,22 @@
 #'
 #' @export
 asc_pairwise <- function(traits, abund, dist_method = "gower",
-                         dim_retention = c("variance", "broken_stick"), var_tol = 0.80, na.rm = TRUE) {
+                         dim_retention = c("variance", "broken_stick"), var_tol = 0.80, na.rm = TRUE,
+                         correction = c("none", "sqrt"), type = NULL, weights = NULL) {
 
   dim_retention <- match.arg(dim_retention)
+  correction <- match.arg(correction)
 
-  if(nrow(traits) != ncol(abund)) stop("Number of species in traits and abundances does not match.")
+  abund <- .align_species(traits, abund)
+  if (is.null(rownames(abund)) || anyDuplicated(rownames(abund))) {
+    stop("asc_pairwise() needs unique row names in 'abund' (they name the community pairs).")
+  }
+  counts <- .keep_counts(abund)
   abund_rel <- as.matrix(sweep(abund, 1, rowSums(abund, na.rm = na.rm), "/"))
 
-  fs <- .build_functional_space(traits, dist_method, dim_retention, var_tol)
+  fs <- .build_functional_space(traits, dist_method, dim_retention, var_tol,
+                                correction, type, weights)
+  .check_fric_richness(abund, fs$k_retained)
   F_mat <- fs$F_mat
 
   cwm_global <- abund_rel %*% F_mat
@@ -95,7 +112,8 @@ asc_pairwise <- function(traits, abund, dist_method = "gower",
     cwm_global = cwm_global, F_space = F_mat, k_retained = fs$k_retained,
     var_retained = fs$var_retained, axis_var = fs$axis_var,
     quality = fs$quality,
-    original_traits = traits, original_abund = abund_rel
+    original_traits = traits, original_abund = abund_rel,
+    counts = counts, correction = correction
   )
   class(output) <- "ascfcd_pw"
   return(output)

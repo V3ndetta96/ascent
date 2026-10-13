@@ -4,6 +4,35 @@
 # These are hidden (.dot) functions that serve as the single source of truth
 # for the core mathematical engines used across the package.
 
+#' Distance Matrix Between Species (Gower by Default)
+#'
+#' @description
+#' Internal function. Computes the species-by-species dissimilarity used by all
+#' ASC-CFD functions. With \code{correction = "sqrt"} the square root of the
+#' dissimilarity is returned: for Gower's coefficient without missing values
+#' and with constant non-negative weights, \eqn{\sqrt{1 - S}} is Euclidean
+#' (Gower 1971, Biometrics 27: 857-871), so the PCoA has no negative
+#' eigenvalues. \code{type} and \code{weights} are passed unchanged to
+#' \code{cluster::daisy}.
+#'
+#' @noRd
+.trait_distance <- function(traits, dist_method = "gower", correction = c("none", "sqrt"),
+                            type = NULL, weights = NULL) {
+  correction <- match.arg(correction)
+  args <- list(traits, metric = dist_method)
+  if (!is.null(type)) args$type <- type
+  if (!is.null(weights)) args$weights <- weights
+  d_mat <- do.call(cluster::daisy, args)
+  if (correction == "sqrt") {
+    if (anyNA(traits)) {
+      warning("correction = 'sqrt': the Euclidean property shown by Gower (1971) ",
+              "requires complete trait data; the trait matrix contains missing values.")
+    }
+    d_mat <- sqrt(d_mat)
+  }
+  d_mat
+}
+
 #' Build the Functional PCoA Space from a Trait Matrix
 #'
 #' @description
@@ -14,25 +43,25 @@
 #' @param dist_method Distance metric (default \code{"gower"}).
 #' @param dim_retention Method for axis selection (\code{"variance"} or \code{"broken_stick"}).
 #' @param var_tol Proportion of cumulative variance to retain.
+#' @param correction \code{"none"} (default) or \code{"sqrt"}; see \code{.trait_distance}.
+#' @param type,weights Passed to \code{cluster::daisy} (default: not used).
 #'
 #' @return A list with: \code{F_mat}, \code{k_retained}, \code{var_retained},
-#'   \code{axis_var}, \code{quality}.
+#'   \code{axis_var}, \code{quality}, \code{correction}.
 #'
 #' @details
 #' **Negative eigenvalues:** Gower distance is not strictly Euclidean, so
 #' \code{cmdscale} may produce negative eigenvalues. This function filters
 #' them out and reports a quality metric (\code{quality = sum(positive_eig) /
-#' sum(abs(all_eig))}). If quality falls below 0.80, a warning is issued.
-#' No Cailliez or Lingoes correction is applied; the distances in the
-#' retained PCoA space are an approximation of the original Gower distances.
-#' For matrices with high proportions of binary/categorical traits, the
-#' distortion may be substantial.
+#' sum(abs(all_eig))}). If quality falls below 0.80, a warning is issued
+#' recommending \code{correction = "sqrt"}.
 #'
 #' @noRd
 .build_functional_space <- function(traits, dist_method = "gower",
-                                     dim_retention = "variance", var_tol = 0.80) {
+                                     dim_retention = "variance", var_tol = 0.80,
+                                     correction = "none", type = NULL, weights = NULL) {
 
-  d_mat <- cluster::daisy(traits, metric = dist_method)
+  d_mat <- .trait_distance(traits, dist_method, correction, type, weights)
   pcoa_res <- stats::cmdscale(d_mat, k = nrow(traits) - 1, eig = TRUE)
 
   eig_raw <- pcoa_res$eig
@@ -46,8 +75,8 @@
   if (quality < 0.80) {
     warning(sprintf(
       paste0("PCoA quality is low (%.1f%%). Negative eigenvalues represent ",
-             "%.1f%% of total variation. Consider applying Cailliez correction ",
-             "or reviewing trait data."),
+             "%.1f%% of total variation. Consider correction = \"sqrt\" ",
+             "(Gower 1971) or reviewing the trait data."),
       quality * 100, (1 - quality) * 100
     ))
   }
@@ -71,7 +100,8 @@
     k_retained = k_valid,
     var_retained = total_var_retained,
     axis_var = axis_var,
-    quality = quality
+    quality = quality,
+    correction = correction
   )
 }
 
@@ -111,4 +141,55 @@
   }
 
   list(FDis = fdis, FRic = fric)
+}
+
+
+#' Match Species Between Traits and Abundances by Name
+#'
+#' @description
+#' Internal. Reorders the columns of \code{abund} to the row order of
+#' \code{traits}. Stops if species are missing in either table. If
+#' \code{abund} has no column names, the 0.1.1 behaviour is kept (same order
+#' assumed) and the trait names are assigned.
+#'
+#' @noRd
+.align_species <- function(traits, abund) {
+  abund <- as.matrix(abund)
+  if (nrow(traits) != ncol(abund)) {
+    stop("Number of species in traits and abundances does not match.")
+  }
+  sp <- rownames(traits); cn <- colnames(abund)
+  if (is.null(cn) || is.null(sp)) {
+    if (!is.null(sp)) colnames(abund) <- sp
+    return(abund)
+  }
+  missing_ab <- setdiff(sp, cn); missing_tr <- setdiff(cn, sp)
+  if (length(missing_ab) || length(missing_tr)) {
+    stop("Species do not match between traits and abundances. ",
+         "Without abundances: ", paste(missing_ab, collapse = ", "),
+         " | Without traits: ", paste(missing_tr, collapse = ", "))
+  }
+  abund[, sp, drop = FALSE]
+}
+
+#' Keep Raw Counts When Abundances Are Integers
+#'
+#' @description Internal. Null model D needs counts of individuals. Returns
+#' the matrix when all values are whole numbers, otherwise \code{NULL}.
+#' @noRd
+.keep_counts <- function(abund) {
+  a <- as.matrix(abund)
+  if (all(is.finite(a)) && all(abs(a - round(a)) < 1e-8) && all(a >= 0)) a else NULL
+}
+
+#' Warn When FRic Will Often Be Undefined
+#' @noRd
+.check_fric_richness <- function(abund, k_retained) {
+  rich <- rowSums(as.matrix(abund) > 0)
+  if (stats::median(rich) <= k_retained) {
+    warning(sprintf(paste0("Median richness per sample (%g) does not exceed the number of ",
+                           "retained axes (%d): FRic (convex hull volume) will often be NA."),
+                    stats::median(rich), k_retained))
+  }
+  invisible(NULL)
 }

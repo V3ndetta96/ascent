@@ -13,6 +13,10 @@
 #'   Options are \code{"variance"} or \code{"broken_stick"}. Default is \code{"variance"}.
 #' @param var_tol Numeric. Proportion of cumulative variance to retain (used
 #'   when \code{dim_retention = "variance"}). Default is 0.80.
+#' @param correction Character. \code{"none"} (default) or \code{"sqrt"}
+#'   (square root of the Gower dissimilarity; Euclidean for complete data,
+#'   Gower 1971). Use it to compare the quality of both spaces.
+#' @param type,weights Optional; passed unchanged to \code{\link[cluster]{daisy}}.
 #'
 #' @return A list of class \code{ascfcd_space} with:
 #' \describe{
@@ -37,7 +41,7 @@
 #' than 20\% of the total variation. In such cases, consider:
 #' \itemize{
 #'   \item Reviewing the trait data for problematic variables.
-#'   \item Applying a Cailliez or Lingoes correction to the distance matrix before ordination.
+#'   \item Using \code{correction = "sqrt"}: the square root of the Gower dissimilarity is Euclidean for complete data with constant weights (Gower 1971), so the PCoA has no negative eigenvalues. Its effect on the null-model tests has not been evaluated by simulation.
 #'   \item Using a different distance metric (e.g., \code{"euclidean"} for purely continuous traits).
 #' }
 #'
@@ -55,12 +59,14 @@
 #' @export
 assess_functional_space <- function(traits, dist_method = "gower",
                                      dim_retention = c("variance", "broken_stick"),
-                                     var_tol = 0.80) {
+                                     var_tol = 0.80, correction = c("none", "sqrt"),
+                                     type = NULL, weights = NULL) {
 
   dim_retention <- match.arg(dim_retention)
+  correction <- match.arg(correction)
 
-  # Compute distance and PCoA
-  d_mat <- cluster::daisy(traits, metric = dist_method)
+  # Compute distance and PCoA (same engine as all ASC-CFD functions)
+  d_mat <- .trait_distance(traits, dist_method, correction, type, weights)
   pcoa_res <- stats::cmdscale(d_mat, k = nrow(traits) - 1, eig = TRUE)
 
   eig_raw <- pcoa_res$eig
@@ -96,7 +102,8 @@ assess_functional_space <- function(traits, dist_method = "gower",
     axis_var           = rel_var[1:k_valid],
     n_neg_eigenvalues  = n_neg,
     neg_eigenvalue_pct = neg_pct,
-    eigenvalues        = eig_raw
+    eigenvalues        = eig_raw,
+    correction         = correction
   )
   class(output) <- "ascfcd_space"
   return(output)
