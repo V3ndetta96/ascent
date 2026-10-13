@@ -2,22 +2,66 @@
 % Please edit documentation in R/asc_transitions.R
 \name{asc_transitions}
 \alias{asc_transitions}
-\title{Extract Functional Transitions and Species Leverage}
+\title{Functional Transitions: Species Leverage, Partition and Entities}
 \usage{
-asc_transitions(x, ...)
+asc_transitions(
+  x,
+  ref = c("midpoint", "reference", "comparison"),
+  entities = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{An object of class \code{ascfcd} or \code{ascfcd_pw}.}
 
+\item{ref}{Character. Reference point for the projections:
+\code{"midpoint"} (default), \code{"reference"} or \code{"comparison"}.}
+
+\item{entities}{Optional. An object from \code{\link{asc_entities}} or a
+named vector (names = species) giving each species' entity.}
+
 \item{...}{Further arguments passed to or from other methods.}
 }
 \value{
-An S3 object of class \code{ascfcd_transitions}.
+An S3 object of class \code{ascfcd_transitions}: a list with one
+element per contrast (or pair), each containing \code{species_leverage}
+(columns \code{Species}, \code{Group}, \code{Delta_p}, \code{Projection},
+\code{Leverage}; species absent from both states are omitted),
+\code{partition} (columns \code{Group}, \code{Fraction},
+\code{Min_across_refs}, \code{Max_across_refs}), \code{entities}
+(\code{Shift}, \code{Between}, \code{Within}, \code{Within_fraction}, or
+\code{NULL}), \code{shift} and \code{ref}.
 }
 \description{
-Calculates the multidimensional Functional Leverage of each species,
-quantifying their direct contribution to the positional shift (Layer 1 - Delta C)
-of the ecosystem.
+Describes \emph{who} moved the functional centroid (no p-values; for tests
+see \code{\link{asc_null}}):
+\itemize{
+\item \strong{Species leverage}: contribution of each species to the
+centroid displacement (Layer 1). Leverages add up exactly to the
+displacement \eqn{||\Delta C||} for any reference point.
+\item \strong{Partition}: share of the displacement due to species shared
+by both states, gained (only in the comparison) and lost (only in the
+reference).
+\item \strong{Entities} (optional): share of the displacement that occurs
+between functional entities (their total abundances change) and within
+entities (which species dominates inside each entity changes). The two
+parts add up exactly to the displacement.
+}
+}
+\details{
+Leverage of species \eqn{i} is \eqn{\Delta p_i \, (F_i - r) \cdot u}, where
+\eqn{u} is the unit vector of the displacement and \eqn{r} the reference
+point. The total does not depend on \eqn{r}, but how it is shared among
+species (and among shared, gained and lost species) does. The default
+\code{ref = "midpoint"} (half-way between the two centroids) is symmetric:
+it gives the same partition whichever state is called the reference, which
+matters for pairwise comparisons. The partition also reports its minimum
+and maximum across the three reference points; a wide range means the
+partition should be interpreted with caution.
+
+In version 0.1.1 the reference point was the reference centroid
+(\code{ref = "reference"}); per-species values differ from 0.1.1 unless
+that option is used.
 }
 \examples{
 traits <- data.frame(
@@ -30,6 +74,7 @@ abund <- rbind(
   Ref = c(0, 10, 25, 20, 5),
   Imp = c(30, 15,  5,  0, 0)
 )
+colnames(abund) <- rownames(traits)
 
 res <- asc_paired(
   traits, abund,
@@ -39,5 +84,6 @@ res <- asc_paired(
 )
 drivers <- asc_transitions(res)
 drivers$S1$species_leverage
+drivers$S1$partition
 
 }

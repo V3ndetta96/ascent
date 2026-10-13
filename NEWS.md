@@ -1,3 +1,65 @@
+# ascent 0.2.0
+
+## Breaking changes
+
+* `asc_null()` has been rewritten. The triad of null models of 0.1.x (A:
+  Curveball, B: SAD reshuffle, C: trait shuffle) is replaced by two null
+  models, chosen after a simulation study of their error rates and power:
+  * **D (sampling)**: individuals (or, when both states have replicates,
+    whole samples) are reassigned at random between the two states. Asks
+    whether the change is larger than expected from sampling alone.
+  * **C stratified (traits)**: trait positions are permuted among species of
+    similar abundance (groups of `stratum_size` species, default 5). Asks
+    whether the change depends on which traits the species have. Reported
+    with both tails for position: the lower tail flags compensation.
+  * Models A and B of 0.1.x were removed after that simulation study; there
+    is no option to run them in 0.2.0.
+* New output of `asc_null()`: `null_models` has columns `Contrast`, `Test`,
+  `Layer`, `Observed`, `Null_mean`, `Null_sd`, `SES`, `P_upper`, `P_lower` and
+  `P_two` (p-values are no longer rounded; they are `(b + 1) / (n + 1)`).
+  `summary()` reads each test in words.
+* For `asc_pairwise()` objects, `asc_null()` now runs **one global test** per
+  layer over all communities (instead of one p-value per pair): mean distance
+  of the centroids to the common centroid, and standard deviation of FDis and
+  FRic among communities. It also returns `site_contribution`.
+* `asc_transitions()`: the default reference point is now the midpoint
+  between the two centroids (`ref = "midpoint"`), which makes the result
+  independent of which state is called the reference. Use
+  `ref = "reference"` for the 0.1.x values. Species absent from both states
+  are no longer listed.
+* Abundances are now matched to traits **by species name** (an error names any
+  species without traits).
+* The dependency on 'vegan' was removed; 'withr' was added.
+
+## New features
+
+* `asc_null(entities = )`: null model D on abundances summed by functional
+  entity, to tell replacement among similar species from change in the
+  functional groups themselves.
+* `asc_transitions()` returns the partition of the shift among shared, gained
+  and lost species (with its range across reference points) and, with
+  `entities`, the exact split of the shift between and within entities.
+* `asc_entities()` chooses `k` by the mean silhouette width when neither `k`
+  nor `h` is given, and reports the suggestions of the silhouette, Mojena's
+  rule and the gap statistic.
+* `correction = "sqrt"` (Gower 1971) in all functions that build the
+  functional space: makes the Gower distance Euclidean (quality = 1). Use it
+  when `assess_functional_space()` reports quality below 0.8.
+* `type` and `weights` are passed to `cluster::daisy()` for ordinal,
+  asymmetric binary or weighted traits.
+* `seed` in `asc_null()` and `asc_entities()` no longer changes the user's
+  random number stream.
+
+## Validation
+
+* The null models were evaluated by simulation (false-positive rate under no
+  change and power under directed change, change in dispersion, change in
+  volume and compensation) on the functional space of a real butterfly data
+  set and on synthetic spaces. D by samples and C stratified keep the error
+  rate at or below about 5 %; C is slightly liberal for dispersion (about 6.5 %) and
+  when individuals are captured in groups (about 7 %). C has little power to
+  detect compensation: use entities for that.
+
 # ascent 0.1.1
 
 ## CRAN Resubmission Updates

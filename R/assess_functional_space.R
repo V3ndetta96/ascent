@@ -67,7 +67,7 @@ assess_functional_space <- function(traits, dist_method = "gower",
 
   # Compute distance and PCoA (same engine as all ASC-CFD functions)
   d_mat <- .trait_distance(traits, dist_method, correction, type, weights)
-  pcoa_res <- stats::cmdscale(d_mat, k = nrow(traits) - 1, eig = TRUE)
+  pcoa_res <- .pcoa(d_mat, nrow(traits) - 1)
 
   eig_raw <- pcoa_res$eig
   eig_pos <- eig_raw[eig_raw > 1e-8]
@@ -124,8 +124,8 @@ print.ascfcd_space <- function(x, ...) {
               x$n_neg_eigenvalues, x$neg_eigenvalue_pct))
 
   if (x$quality < 0.80) {
-    cat("\n  [!] WARNING: Quality < 80%. Consider Cailliez correction\n")
-    cat("      or reviewing trait data.\n")
+    cat("\n  [!] WARNING: Quality < 80%. Consider correction = \"sqrt\" (Gower 1971)\n")
+    cat("      in all functions, or reviewing trait data.\n")
   } else {
     cat("\n  Quality is adequate for analysis.\n")
   }

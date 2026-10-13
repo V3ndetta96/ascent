@@ -62,7 +62,7 @@
                                      correction = "none", type = NULL, weights = NULL) {
 
   d_mat <- .trait_distance(traits, dist_method, correction, type, weights)
-  pcoa_res <- stats::cmdscale(d_mat, k = nrow(traits) - 1, eig = TRUE)
+  pcoa_res <- .pcoa(d_mat, nrow(traits) - 1)
 
   eig_raw <- pcoa_res$eig
   eig_pos <- eig_raw[eig_raw > 1e-8]
@@ -192,4 +192,14 @@
                     stats::median(rich), k_retained))
   }
   invisible(NULL)
+}
+
+# PCoA without cmdscale's warning about non-positive eigenvalues: negative
+# eigenvalues are already reported through the quality index (internal)
+.pcoa <- function(d_mat, k) {
+  withCallingHandlers(
+    stats::cmdscale(d_mat, k = k, eig = TRUE),
+    warning = function(w) {
+      if (grepl("eigenvalues are > 0", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+    })
 }

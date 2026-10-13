@@ -1,4 +1,4 @@
-# ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components under hierarchical null models.
+# ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20388186.svg)](https://doi.org/10.5281/zenodo.20388186)
 
@@ -16,7 +16,7 @@ of functional boundaries.
 The `ascent` package implements the ASC-CFD framework to explicitly
 decompose these processes. 
 
-`ascent` provides a multi-layer topological approach to **decompose functional community restructuring into positional, dispersive, and boundary components under hierarchical null models.**
+`ascent` provides a multi-layer topological approach to **decompose functional community restructuring into positional, dispersive, and boundary components, tested against sampling and trait null models.**
 
 Whether you are evaluating temporal perturbations (e.g., deforestation, climate change) or spatial beta-diversity gradients, `ascent` allows you to reconstruct the geometric trajectory of ecosystems and identify the specific taxa driving these shifts.
 
@@ -34,11 +34,21 @@ What does each layer measure?
 ΔFDis  → How is biomass being redistributed?
 ΔFRic  → Are functional boundaries expanding or collapsing?
 
-### The Triad of Null Models
-Rather than relying on a single null expectation, ascent implements a hierarchical inferential framework that sequentially isolates:
-* **Structural Turnover (Incidence/Curveball):** Does the taxonomic turnover alter the topology more than expected by chance?
-* **Demographic reorganization (Quantitative Filter - Demographic/SAD):** Is the internal biomass redirection deterministic?
-* **Functional identity effects (Identity Filter - Trait Shuffle):** Given the observed richness and abundances, are the selected functional strategies significantly different from a random draw of the regional pool?
+### Two Complementary Null Models
+Each layer is tested against two null models that ask different questions:
+* **D (sampling):** individuals — or whole samples, when both states have replicates — are reassigned at random between the states. *Is the change larger than expected from sampling alone?*
+* **C stratified (traits):** trait positions are shuffled among the species of the contrast that have similar abundances (groups of `stratum_size`, default 5). *Does the change depend on which traits the species have?* For position, the lower tail flags compensation (less change than expected from the traits).
+
+With functional entities (`asc_entities()`), D is also run on abundances summed by entity, and `asc_transitions()` splits the shift into a part between entities and a part within them: this is the recommended way to detect replacement among functionally similar species. For many communities (`asc_pairwise()`), `asc_null()` runs a single global test per layer instead of one p-value per pair.
+
+Quick reading guide:
+
+| D | C | Reading |
+|---|---|---|
+| no | — | no evidence of change beyond sampling |
+| yes | upper tail | real change, directed by traits |
+| yes | no | real change without detectable trait structure |
+| yes | lower tail | less change than expected from traits (compensation; C has little power here: check entities) |
 
 ### Species-level Functional Leverage
 
@@ -97,7 +107,7 @@ res <- asc_paired(
   ref_time = "Reference", dist_method = "gower"
 )
 
-# 3. Evaluate Hierarchical Null Models
+# 3. Evaluate the null models (D: sampling; C: traits)
 res <- asc_null(res, n_perm = 999, seed = 123)
 
 # 4. View Automated Ecological Diagnostic
@@ -119,9 +129,9 @@ plot(res, contrast = "Site1", type = "both", n_sp = 5)
 | `asc_baseline()` | Absolute baseline functional topology (CWM, FDis, FRic) for isolated communities |
 | `asc_paired()` | Temporal or paired experimental contrasts |
 | `asc_pairwise()` | Bidirectional spatial divergence across all community pairs |
-| `asc_null()` | Triad of null models (Structural, Quantitative, Identity) |
-| `asc_transitions()` | Multidimensional leverage score for every species |
-| `asc_entities()` | Species clustering into discrete functional entities |
+| `asc_null()` | Null models D (sampling) and C stratified (traits); global test for `asc_pairwise()`; optional entities |
+| `asc_transitions()` | Species leverage, partition among shared/gained/lost species, split between/within entities |
+| `asc_entities()` | Functional entities; k chosen by silhouette (Mojena and gap reported) |
 | `assess_functional_space()` | Diagnostic tool to evaluate PCoA quality and dimensionality |
 
 ## 📖 Documentation & Vignettes
@@ -149,7 +159,7 @@ FRic is computed as the volume of the convex hull in the retained PCoA space. Ke
 
 ### Null Model Scope
 
-`asc_null()` operates on the full stacked community matrix, assuming a **shared regional species pool**. When analyzing biogeographically independent sites, contrasts should be evaluated separately by calling `asc_null()` on each `ascfcd` object independently.
+`asc_null()` evaluates each contrast (each site in `asc_paired()`) separately. D needs counts of individuals (whole numbers); with proportions only C is run. C shuffles traits only among the species present in the contrast. C is slightly liberal for dispersion (about 6.5 % false positives instead of 5 %) and when individuals are captured in groups (about 7 %): treat p-values close to 0.05 with caution.
 
 ### Functional Leverage: Additive Property
 
@@ -157,7 +167,7 @@ The Functional Leverage satisfies a strict mathematical decomposition:
 
 $$\sum_{i=1}^{S} \text{Leverage}_i = \|\Delta C\|$$
 
-where $\|\Delta C\|$ is the absolute Euclidean distance between centroids. Each species' leverage is the product of its demographic change ($\Delta p_i$) and its projection onto the unit direction of the centroid shift:
+where $\|\Delta C\|$ is the absolute Euclidean distance between centroids. Each species' leverage is the product of its demographic change ($\Delta p_i$) and its projection, measured from a reference point (by default the midpoint between the two centroids), onto the unit direction of the centroid shift:
 
 $$\text{Leverage}_i = \Delta p_i \cdot \text{proj}(\mathbf{f}_i, \hat{v})$$
 

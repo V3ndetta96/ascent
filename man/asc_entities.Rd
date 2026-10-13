@@ -9,36 +9,100 @@ asc_entities(
   dist_method = "gower",
   hclust_method = "ward.D2",
   k = NULL,
-  h = NULL
+  h = NULL,
+  k_max = 15,
+  B = 100,
+  seed = NULL,
+  correction = c("none", "sqrt"),
+  type = NULL,
+  weights = NULL
 )
 }
 \arguments{
-\item{traits}{A data frame or matrix of functional traits.}
+\item{traits}{A data frame or matrix of functional traits (row names =
+species).}
 
-\item{dist_method}{Character. Distance metric. Default is \code{"gower"} to handle mixed data types.}
+\item{dist_method}{Character. Distance metric. Default is \code{"gower"}.}
 
-\item{hclust_method}{Character. Agglomeration method for hierarchical clustering. Default is \code{"ward.D2"}.}
+\item{hclust_method}{Character. Agglomeration method. Default is \code{"ward.D2"}.}
 
-\item{k}{Integer. Desired number of functional entities (clusters). If \code{NULL}, \code{h} must be provided.}
+\item{k}{Integer. Number of entities. If \code{NULL} (and \code{h} is
+\code{NULL}), chosen by the silhouette.}
 
-\item{h}{Numeric. Height at which to cut the dendrogram. If both \code{k} and \code{h} are \code{NULL}, defaults to \code{k = 3}.}
+\item{h}{Numeric. Height at which to cut the dendrogram (alternative to \code{k}).}
+
+\item{k_max}{Integer. Largest \code{k} evaluated by the criteria. Default 15.}
+
+\item{B}{Integer. Number of reference data sets for the gap statistic. Default 100.}
+
+\item{seed}{Integer or \code{NULL}. Seed for the gap statistic (the user's
+random stream is left unchanged).}
+
+\item{correction, type, weights}{Passed to the trait distance; see
+\code{\link{asc_paired}}.}
 }
 \value{
-An S3 object of class \code{ascfcd_entities}.
+An S3 object of class \code{ascfcd_entities} with
+\code{membership} (named vector: species -> entity, accepted by
+\code{asc_null()} and \code{asc_transitions()}), \code{k},
+\code{entity_classification} (species, entity and traits),
+\code{indices} (silhouette and gap by \code{k}), \code{suggestions}
+(\code{k} by silhouette, Mojena and gap), \code{silhouette_max},
+\code{n_species_per_entity}, \code{distance_matrix}, \code{hclust_obj},
+\code{method} and \code{metric}.
 }
 \description{
-Clusters species into discrete functional entities based on shared
-morphological, physiological, or ecological traits.
+Groups species with similar traits into functional entities by hierarchical
+clustering (Gower distance and Ward's method by default). If neither
+\code{k} nor \code{h} is given, the number of entities is chosen as the one
+with the highest mean silhouette width. The result can be passed to
+\code{\link{asc_null}} (D on counts summed by entity) and
+\code{\link{asc_transitions}} (displacement between vs within entities),
+which is the recommended way to detect replacement among functionally
+similar species (redundancy or compensation).
+}
+\details{
+Three criteria are computed for \code{k = 2, ..., k_max} on the same tree:
+\itemize{
+\item \strong{Mean silhouette width} (Rousseeuw 1987), on the trait
+distance. Used to choose \code{k} by default. Below 0.25: no clear
+groups; 0.25-0.5: weak structure.
+\item \strong{Mojena's rule}: first fusion height above the mean plus 1.25
+standard deviations of all fusion heights.
+\item \strong{Gap statistic} (Tibshirani et al. 2001), on the PCoA
+coordinates, with the \code{"Tibs2001SEmax"} rule. \code{k = 1} means no
+natural groups: the entities then discretise a continuum, which is still
+useful, but conclusions should be checked with neighbouring values of
+\code{k}.
+}
+In the validation (continuous traits of 42 butterfly species), the
+silhouette choice (k = 13) separated compensation from directed change,
+whereas very coarse entities (k = 5, Mojena's choice there) classified part
+of a directed change as "within entities". With discrete traits,
+\code{h = 0} gives entities in the strict sense (species sharing exactly the
+same trait combination); this use has not been evaluated by simulation.
 }
 \examples{
 traits <- data.frame(
-  Mass = c(15, 30, 60, 150, 400),
-  Beak = c(10, 15, 28,  45,  85),
-  Diet = factor(c(0, 1, 1, 1, 0))
+  Mass = c(15, 30, 60, 150, 400, 20, 45, 90),
+  Beak = c(10, 15, 28,  45,  85, 12, 20, 35),
+  Diet = factor(c(0, 1, 1, 1, 0, 0, 1, 0))
 )
-rownames(traits) <- paste0("Sp", 1:5)
+rownames(traits) <- paste0("Sp", 1:8)
 
-ent <- asc_entities(traits, k = 2)
+ent <- asc_entities(traits, k_max = 5, B = 20, seed = 1)
 summary(ent)
 
+}
+\references{
+Rousseeuw, P. J. (1987). Silhouettes: a graphical aid to the interpretation
+and validation of cluster analysis. Journal of Computational and Applied
+Mathematics, 20, 53-65.
+
+Tibshirani, R., Walther, G. & Hastie, T. (2001). Estimating the number of
+clusters in a data set via the gap statistic. Journal of the Royal
+Statistical Society B, 63, 411-423.
+
+Mojena, R. (1977). Hierarchical grouping methods and stopping rules: an
+evaluation. The Computer Journal, 20, 359-363.
 }

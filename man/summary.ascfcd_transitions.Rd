@@ -2,7 +2,7 @@
 % Please edit documentation in R/summary.R
 \name{summary.ascfcd_transitions}
 \alias{summary.ascfcd_transitions}
-\title{Summary for Functional Leverage Analysis}
+\title{Summary for Functional Transitions}
 \usage{
 \method{summary}{ascfcd_transitions}(object, n_sp = 5, ...)
 }
@@ -17,5 +17,8 @@
 Invisibly returns the object.
 }
 \description{
-Provides an overview of the species leverage for each contrast.
+For each contrast, shows the species with the largest leverage, the
+partition of the centroid displacement among shared, gained and lost
+species (with its range across reference points) and, if entities were
+given, the split between and within entities.
 }

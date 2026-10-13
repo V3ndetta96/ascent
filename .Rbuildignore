@@ -8,3 +8,5 @@
 ^tests/functional_tests\.R$
 ^doc$
 ^Meta$
+^data-raw$
+^ASCFCD_documento_tecnico\.html$

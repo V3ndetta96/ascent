@@ -1,10 +1,10 @@
 ---
-title: "ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components under hierarchical null models."
+title: "ascent: decomposing functional community restructuring"
 author: "Rogelio R. Muñoz-Li & Flavia Alvarez-Denis"
 date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components under hierarchical null models.}
+  %\VignetteIndexEntry{ascent: decomposing functional community restructuring}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -22,185 +22,184 @@ knitr::opts_chunk$set(
 
 ## Part I - Conceptual Framework
 
-The `ascent` package implements the **ASC-CFD** (Assemblage Shift Characterization — Community Functional Dynamics) framework. Communities can exhibit identical levels of functional turnover while following fundamentally different ecological trajectories. One community may experience a directional shift in its functional equilibrium, another may simply reorganize biomass internally, and a third may expand into previously unoccupied regions of trait space. Traditional metrics often collapse these distinct processes into a single value. `ascent` instead uses a multi-layer topological approach to decompose community restructuring into three orthogonal geometric components:
+The `ascent` package implements the **ASC-CFD** (Assemblage Shift Characterization — Community Functional Dynamics) framework. Communities can show the same amount of functional turnover while following very different trajectories: one moves to another region of trait space, another redistributes abundance internally, a third gains or loses extreme phenotypes. `ascent` separates these processes into three layers measured in a functional space (PCoA of Gower distances between species traits):
 
-1. **Positional Shift ($r\Delta C_{\%}$):** The net directional displacement of the community centroid.
-2. **Dispersive Shift ($\Delta FDis$):** The internal demographic reorganization (expansion or contraction of niche variance).
-3. **Boundary Shift ($\Delta FRic$):** The multidimensional Convex Hull volume (expansion or collapse of extreme phenotypes).
+**Table 1**. The three layers of ASC-CFD.
 
-
-**Table 1**. Functional diversity metrics used in ASC-CFD frameworks.
-
-| Layer      | Metric | Ecological Question                                |
+| Layer      | Metric | Ecological question                                |
 | ---------- | ------ | -------------------------------------------------- |
 | Position   | ΔC     | Where is the community moving?                     |
-| Dispersion | ΔFDis  | How is biomass being redistributed?                |
-| Boundary   | ΔFRic  | Are functional boundaries expanding or collapsing? |
+| Dispersion | ΔFDis  | How is abundance being redistributed?              |
+| Volume     | ΔFRic  | Are functional boundaries expanding or collapsing? |
 
+Each layer is tested against two null models that ask different questions:
 
-To isolate deterministic environmental filtering from stochastic noise, `ascent` triggers a hierarchical triad of null models: **Structural** (Incidence), **Quantitative** (Demographic), and **Identity** (Trait Shuffle).
+* **D (sampling)**: individuals (or whole surveys, when both states have replicates) are reassigned at random between the two states. *Is the change larger than expected from sampling alone?*
+* **C stratified (traits)**: trait positions are shuffled among species of similar abundance. *Does the change depend on which traits the species have?*
 
-### Simulating an Avian Metacommunity
-We simulate a bird community experiencing habitat degradation. Functional matrices often contain mixed data types. Here, we combine quantitative traits (body mass, beak length) and binary traits (diet, habitat specialization). Binary traits MUST be encoded as `factor` to correctly apply the **Gower** distance metric.
+**Table 2**. Reading D and C together.
 
-```{r data_simulation}
+| D   | C          | Reading                                                        |
+| --- | ---------- | -------------------------------------------------------------- |
+| no  | —          | no evidence of change beyond sampling                          |
+| yes | upper tail | real change, directed by traits                                |
+| yes | no         | real change without detectable trait structure                 |
+| yes | lower tail | less change than expected from traits (compensation)           |
+
+C has little power to detect compensation; functional entities (Part V) are the recommended tool for that.
+
+### The simulated data
+
+The package includes `birds_sim`, a simulated data set: 24 bird species with four traits (two continuous, two categorical) and counts of individuals. Two sites were surveyed five times before and five times after an event. At `Logged`, forest-dependent and fruit-eating species decline and small open-habitat species increase; at `Control` nothing changes, so any difference there is sampling noise. A second matrix holds five communities along a landscape gradient.
+
+```{r data}
 library(ascent)
+# birds_sim is loaded with the package
 
-# 1. Functional Trait Space
-set.seed(42)
-aves_traits <- data.frame(
-  Body_Mass   = c(15, 20, 30, 45, 60, 90, 150, 250, 400, 600),
-  Beak_Length = c(10, 12, 15, 22, 28, 35,  45,  60,  85, 120),
-  Frugivore   = factor(c(0, 0, 1, 1, 1, 0,  1,  1,  1,  0)),
-  Forest_Dep  = factor(c(0, 0, 0, 0, 1, 1,  1,  1,  1,  1))
-)
-rownames(aves_traits) <- paste0("Av_sp", 1:10)
+traits  <- birds_sim$traits    # species x traits (categorical traits as factors)
+counts  <- birds_sim$counts    # surveys x species, counts of individuals
+samples <- birds_sim$samples   # site and time of each survey
 
-# 2a. Temporal Matrix (Deforestation)
-abund_time <- rbind(
-  Site1_Ref = c( 0,  0, 10, 15, 25, 20, 10, 8, 4, 2), # Mature forest
-  Site1_Imp = c(40, 35, 15,  5,  0,  0,  0, 0, 0, 0)  # Logged area
-)
-
-# 2b. Spatial Matrix (Landscape Gradient)
-abund_space <- rbind(
-  Primary   = c( 0,  0,  5, 10, 20, 25, 15, 10, 5, 2),
-  Secondary = c( 0,  5, 10, 20, 35, 20, 10,  0, 0, 0),
-  Agri      = c( 0,  0,  0,  5, 45, 45,  5,  0, 0, 0)
-)
+head(traits)
+table(samples$site, samples$time)
 ```
+
+Abundances must be **counts of individuals** (whole numbers): null model D needs them. Species are matched to traits by name, so the column order does not matter.
 
 ---
 
-## Part II - Temporal Restructuring
+## Part II - Quality of the functional space
 
-We start with the core engine: evaluating the functional restructuring driven by deforestation in Site 1 using `asc_paired()`. We simultaneously trigger the triad of null models using `asc_null()`. *(Note: `n_perm = 99` is used for CRAN vignette compilation speed. Use 999 or 9999 for research).*
-
-```{r temporal_shift}
-res_paired <- asc_paired(
-  traits = aves_traits, abund = abund_time, 
-  sites = c("Site1", "Site1"), time = c("Reference", "Impacted"),
-  ref_time = "Reference", dist_method = "gower"
-)
-res_paired <- asc_null(res_paired, n_perm = 99, seed = 123)
-summary(res_paired)
+```{r space}
+assess_functional_space(traits)
 ```
 
-**Ecological Interpretation:** The community experienced a displacement of the functional centroid (42.42% of the regional functional diameter), while changes in dispersion and volume were small and consistent with random expectations. The only component that exceeded the null models was position under the identity filter, indicating that the observed restructuring was associated with a non-random selection of combinations of functional traits. Consequently, the results suggest a directional functional filtering process without evidence of significant contraction of the functional niche or internal reorganization of biomass.
+If the quality is below 0.8, the package warns: use `correction = "sqrt"` (Gower 1971) in all functions, which makes the space Euclidean. FRic can only be computed in samples with more species than retained axes.
 
 ---
 
-## Part III - Species Leverage
+## Part III - Paired contrasts
 
-To dissect the biological drivers behind this geometric shift, we extract the **Functional Leverage**. This algorithm projects the multidimensional demographic shift ($\Delta p_i$) of each species onto the unit directional vector of the ecosystem.
+`asc_paired()` compares a reference state with a later state at each site. Here each site is surveyed five times in each state, so the surveys act as replicates and null model D permutes whole surveys between states (accounting for variation between surveys).
 
-```{r leverage}
-# Extract the specific topological drivers
-drivers_time <- asc_transitions(res_paired)
-head(drivers_time$Site1$species_leverage, 4)
-
-# Plot the PCoA trajectory and the leverage divergence
-plot(res_paired, contrast = "Site1", type = "both", n_sp = 5)
+```{r paired}
+res <- asc_paired(traits, counts,
+                  sites = samples$site, time = samples$time,
+                  ref_time = "Before")
+res <- asc_null(res, n_perm = 199, seed = 1)
+summary(res)
 ```
 
-**Ecological Interpretation:** Species Av_sp1 (small, open-area generalist) exhibited the highest positive leverage, indicating that its demographic expansion strongly pulled the community centroid toward the degraded state. In contrast, Av_sp6 showed negative leverage because it declined despite occupying a position aligned with the direction of change, partially opposing the overall displacement. Conversely, the decline of Av_sp5 generated a small positive leverage effect by removing biomass from a region of trait space located opposite to the observed trajectory, thereby facilitating the centroid shift.
+*`n_perm = 199` keeps the vignette fast; use 999 for research. D by samples can only produce as many distinct results as there are ways of splitting the surveys between the two states: with 5 surveys per state there are `choose(10, 5) = 252`; with 4 there would be only 70 (all of them are enumerated when they are fewer than `n_perm`), and because swapping the two groups gives the same distance, the smallest possible P for position would be 2/70 ≈ 0.03. With few replicates, D has a floor on its p-values.*
+
+```{r paired_table, echo = FALSE}
+nm <- res$null_models
+pos <- nm[nm$Layer == "Position", c("Contrast", "Test", "SES", "P_upper", "P_lower")]
+```
+
+**Reading.** At `Logged`, D gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^D", pos$Test)], 2)` for the centroid shift and C gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^C", pos$Test)], 2)`. At `Control`, where nothing changed in the simulation, D gives P = `r signif(pos$P_upper[pos$Contrast == "Control" & grepl("^D", pos$Test)], 2)`: under no change, about one site in twenty is expected to give P < 0.05 by chance. Read C only where D detects a change: it tells whether the change is organised by the species' traits (upper tail) or smaller than expected from them (lower tail).
+
+Volume rows show `NA`: almost every species was recorded in every survey, so the convex hull (set by the extreme species) did not change and ΔFRic is 0 in the data and in every permutation. FRic only responds when species at the edges of the functional space appear or disappear.
 
 ---
 
-## Part IV - Spatial Networks
+## Part IV - Which species moved the community?
 
-For landscape ecology or beta-diversity studies, `ascent` computes the bidirectional spatial divergence between all possible community pairs using `asc_pairwise()`.
+`asc_transitions()` describes the change without p-values. The **leverage** of a species is its contribution to the centroid shift; leverages add up exactly to the shift. The **partition** says how much of the shift comes from species shared by both states, gained or lost; its range across reference points shows how robust that split is.
 
-```{r spatial_network}
-res_pw <- asc_pairwise(traits = aves_traits, abund = abund_space, dist_method = "gower")
-res_pw <- asc_null(res_pw, n_perm = 99, seed = 42)
-summary(res_pw)
-
-# Visualize the functional gap between Primary and Secondary Forest
-plot(res_pw, contrast = "Primary_vs_Secondary", type = "both", n_sp = 5)
-
-# Visualize the severe functional gap between Secondary Forest and Agriculture
-plot(res_pw, contrast = "Secondary_vs_Agri", type = "both", n_sp = 5)
+```{r transitions}
+tr <- asc_transitions(res)
+summary(tr, n_sp = 5)
+plot(res, contrast = "Logged", type = "both", n_sp = 5)
 ```
 
-**Ecological Interpretation:** The spatial analysis revealed relatively small functional differences among communities. None of the observed shifts exceeded the expectations generated by the hierarchical null models, suggesting that the apparent variation among habitats can be explained by stochastic fluctuations in species composition and abundance. In this simulated example, agricultural intensification produced only modest changes in community topology, resulting in limited displacement of the functional centroid and minor reductions in functional volume. This example illustrates how ASC-CFD can distinguish between apparent community differences and statistically supported functional restructuring. Although the communities differ in composition, none of the observed topological shifts were stronger than expected under the null models, indicating weak evidence for deterministic functional filtering.
+Positive leverage: the species pushes the centroid in the direction of the change (it increased in the direction of the shift, or declined on the opposite side). Negative leverage: the species resists the shift.
 
 ---
 
-## Part V - Baseline Topology
+## Part V - Functional entities
 
-Sometimes, a researcher only needs to report the absolute structural metrics of isolated communities without computing directional networks. `asc_baseline()` calculates the absolute functional topology of isolated communities.
+Functional entities are groups of species with similar traits. They separate a change that reorganises the functional groups (shift **between** entities) from the replacement of species by functionally similar ones (shift **within** entities: redundancy or compensation).
+
+```{r entities, fig.width = 7, fig.height = 5}
+ent <- asc_entities(traits, k_max = 10, B = 50, seed = 1)
+summary(ent)
+plot(ent)
+```
+
+If `k` is not given, the number of entities with the highest mean silhouette is used. Mean silhouette below 0.25 means no clear groups; a gap statistic of 1 means the entities divide a continuum (still useful, but check that conclusions hold for neighbouring values of `k`).
+
+Entities are used in the null models (D on counts summed by entity) and in the transitions (split between and within entities):
+
+```{r entities_use}
+res_e <- asc_null(res, n_perm = 199, seed = 1, entities = ent)
+res_e$null_models[res_e$null_models$Layer == "Position", c("Contrast", "Test", "SES", "P_upper")]
+asc_transitions(res, entities = ent)$Logged$entities
+```
+
+**Reading.** If D is significant for species but not for entities, and most of the shift is *within* entities, species were replaced by functionally similar ones. Here `r wf <- asc_transitions(res, entities = ent)$Logged$entities[["Within_fraction"]]; round(100 * (1 - wf))` % of the shift at `Logged` occurs *between* entities: `r if (wf < 0.5) "the change reorganised the functional groups" else "most of the change is replacement among similar species"`.
+
+---
+
+## Part VI - Many communities: a global test
+
+`asc_pairwise()` describes all pairs of communities. With many communities, one p-value per pair would multiply false alarms, so `asc_null()` runs **one global test per layer**: the mean distance of the community centroids to their common centroid, and the standard deviation of FDis and FRic among communities. It also reports how far each community lies from the common centroid.
+
+```{r pairwise}
+pw <- asc_pairwise(traits, birds_sim$landscape)
+pw <- asc_null(pw, n_perm = 199, seed = 1)
+summary(pw)
+plot(pw, contrast = "Primary_vs_Farmland", type = "both", n_sp = 5)
+```
+
+For the global test, P is the upper tail (more variation among communities than expected). For C, the lower tail means *less* variation than expected from the traits (compensation among communities).
+
+---
+
+## Part VII - Baseline topology
+
+`asc_baseline()` reports the absolute metrics (CWM, FDis, FRic) of each community, without contrasts.
 
 ```{r baseline}
-base_topo <- asc_baseline(traits = aves_traits, abund = abund_space, dist_method = "gower")
-summary(base_topo)
+summary(asc_baseline(traits, birds_sim$landscape))
 ```
 
-The baseline metrics reveal a gradual reduction in both functional richness and functional dispersion from `Primary` forest to `Agri` habitat, indicating that agricultural communities occupy a somewhat smaller and less dispersed region of the functional space.
+**Table 3**. Functions of `ascent`.
+
+| Objective                          | Function                    |
+| ---------------------------------- | --------------------------- |
+| Quality of the functional space    | `assess_functional_space()` |
+| Paired (temporal) contrasts        | `asc_paired()`              |
+| All pairs of communities           | `asc_pairwise()`            |
+| Null models D and C, global test   | `asc_null()`                |
+| Species leverage and partition     | `asc_transitions()`         |
+| Functional entities                | `asc_entities()`            |
+| Absolute metrics per community     | `asc_baseline()`            |
 
 ---
 
-## Part VI - Functional Entities
+## Part VIII - Methodological notes
 
-As a supplementary utility, the package provides `asc_entities()`, an algorithm that clusters the regional species pool into discrete functional entities based on morphological and ecological trait distances, regardless of spatial abundance.
+### Choosing `stratum_size`
 
-```{r entities, fig.width=7, fig.height=5}
-# Cluster the species into 3 functional entities using Gower distance
-func_ent <- asc_entities(traits = aves_traits, dist_method = "gower", k = 3)
-summary(func_ent)
+Null model C shuffles traits among groups of `stratum_size` species of similar abundance (default 5). In the validation, groups of 5 and of 10 species behaved almost identically, whereas shuffling among all species of the contrast (`stratum_size = Inf`) gave up to 12 % false positives for FRic; it is not recommended. As a rule of thumb (not evaluated by simulation), use 3 when samples have fewer than 10 species and 5 to 10 when they have more than 60.
 
-# Visualize the functional dendrogram
-plot(func_ent)
-```
+### Known limits of the null models
 
-This classification helps researchers map continuous traits into discrete ecological guilds prior to mapping community-level dynamics.
+* C is slightly liberal for dispersion (about 6.5 % false positives instead of 5 %) and when individuals are captured in groups (about 7 %): treat p-values close to 0.05 with caution.
+* Without replicates, D reassigns individuals. If individuals are captured in groups (flocks, traps), this underestimates sampling variation and D becomes liberal: use replicate surveys whenever possible.
+* Many tests at once: consider adjusting p-values within each family of tests, e.g. `p.adjust(p, method = "BH")`.
 
-**Choosing the Appropriate Function**
+### Interpreting FRic
 
-**Table 2**. Functions included in `ascent` package and its purposes.
+FRic is the volume of the convex hull in the retained axes. It depends only on extreme species and is not abundance-weighted: interpret ΔFRic as a descriptor of the functional boundary, complementary to ΔFDis. When a community has no more species than retained axes, FRic is `NA`.
 
-| Objective              | Function            |
-| ---------------------- | ------------------- |
-| Temporal restructuring | `asc_paired()`      |
-| Spatial divergence     | `asc_pairwise()`    |
-| Species drivers        | `asc_transitions()` |
-| Baseline topology      | `asc_baseline()`    |
-| Functional entities    | `asc_entities()`    |
-| Null model inference   | `asc_null()`        |
+### Normalisation
 
----
+Only the positional shift (rΔC %) is normalised by the regional functional diameter and comparable across studies. ΔFDis and ΔFRic are absolute differences in the retained space.
 
-## Part VII - Methodological Notes
+### Leverage: additive decomposition
 
-### Interpreting FRic ($\Delta FRic$)
+$$\sum_{i=1}^{S} \text{Leverage}_i = \|\Delta C\|, \qquad \text{Leverage}_i = \Delta p_i \, (\mathbf{f}_i - \mathbf{r}) \cdot \hat{v}$$
 
-FRic is computed as the volume of the convex hull in the retained PCoA axes. It captures the **outer boundary** of the functional space and has the following properties:
-
-- It is driven exclusively by **extreme species** (hull vertices). Internal species, regardless of abundance, do not alter FRic.
-- It is **not abundance-weighted.** A species that increases from 1% to 90% will not change FRic unless it lies on the hull boundary.
-- When a community has fewer species than retained axes ($S < k$), the hull is geometrically undefined. In this case, ascent reports `FRic = NA` rather than `FRic = 0`, because a zero-volume hull is a meaningful geometric statement (collinear species), while `NA` signals that the metric cannot be computed.
-
-**Recommendation:** Interpret $\Delta FRic$ as a topological descriptor of the functional boundary, complementary to (but not substituting for) the abundance-weighted $\Delta FDis$.
-
-### Normalization and Cross-Study Comparisons
-
-- **$r\Delta C_{\%}$** (positional shift) is normalized by the regional functional diameter ($D_{max,regional}$) and is directly comparable across studies.
-- **$\Delta FDis$** and **$\Delta FRic$** are absolute differences in the retained PCoA space. Their magnitude depends on the number of retained axes, the trait set, and the Gower distance matrix. Direct comparison across studies with different trait pools requires caution.
-
-### Null Model Scope
-
-`asc_null()` operates on the full stacked community matrix and assumes a **shared regional species pool.** The curveball algorithm permutes species across all rows simultaneously. For biogeographically independent sites, run `asc_null()` on each contrast separately.
-
-Model A assigns **uniform relative abundances** ($1/S_{local}$) to all species present after the curveball permutation. This means the null distribution for FDis under Model A tests whether the shift is extreme given random species composition with equitable abundances, not with the observed SAD.
-
-### Functional Leverage: Additive Decomposition
-
-The Functional Leverage satisfies a strict mathematical identity:
-
-$$\sum_{i=1}^{S} \text{Leverage}_i = \|\Delta C\|$$
-
-Each species' leverage is the product of its demographic change and its alignment with the centroid trajectory:
-
-$$\text{Leverage}_i = \Delta p_i \cdot \text{proj}(\mathbf{f}_i, \hat{v})$$
-
-where $\Delta p_i = p_{i,\text{comp}} - p_{i,\text{ref}}$ is the change in relative abundance, and $\text{proj}(\mathbf{f}_i, \hat{v})$ is the scalar projection of the species' PCoA coordinates onto the unit directional vector $\hat{v}$ of the centroid shift. Species with positive leverage **drive** the shift; species with negative leverage **resist** it.
+where $\Delta p_i$ is the change in relative abundance, $\mathbf{f}_i$ the species' coordinates, $\hat{v}$ the unit vector of the shift and $\mathbf{r}$ the reference point (by default the midpoint between the two centroids). The total does not depend on $\mathbf{r}$; how it is shared among species does.

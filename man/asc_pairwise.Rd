@@ -10,7 +10,10 @@ asc_pairwise(
   dist_method = "gower",
   dim_retention = c("variance", "broken_stick"),
   var_tol = 0.8,
-  na.rm = TRUE
+  na.rm = TRUE,
+  correction = c("none", "sqrt"),
+  type = NULL,
+  weights = NULL
 )
 }
 \arguments{
@@ -25,6 +28,17 @@ asc_pairwise(
 \item{var_tol}{Numeric. Proportion of cumulative variance to retain. Default is 0.80.}
 
 \item{na.rm}{Logical. Remove missing values? Default is TRUE.}
+
+\item{correction}{Character. \code{"none"} (default) builds the PCoA on the
+Gower dissimilarity, as in 0.1.1. \code{"sqrt"} uses its square root, which
+Gower (1971) showed to be Euclidean for complete data with constant
+weights (no negative eigenvalues). Recommended when the space quality is
+below 0.80. Theoretical support only: its effect on the tests has not been
+evaluated by simulation, and results with and without it are not comparable.}
+
+\item{type, weights}{Optional; passed unchanged to \code{\link[cluster]{daisy}}
+(e.g. to declare asymmetric binary traits or to down-weight traits coded
+in several columns). Default: not used.}
 }
 \value{
 An S3 object of class \code{ascfcd_pw}.

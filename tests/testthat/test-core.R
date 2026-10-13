@@ -139,7 +139,7 @@ test_that("asc_pairwise returns correct class and handles multiple communities",
 
 
 # ==============================================================================
-# asc_null
+# asc_null (0.2.0: null models D and C stratified; see test-v020.R for more)
 # ==============================================================================
 test_that("asc_null appends null_models with correct structure", {
   abund <- rbind(
@@ -150,11 +150,14 @@ test_that("asc_null appends null_models with correct structure", {
   res <- asc_paired(traits_10sp, abund,
                      sites = c("S1", "S1"), time = c("R", "I"), ref_time = "R")
 
-  res <- asc_null(res, n_perm = 10, seed = 42)
+  res <- asc_null(res, n_perm = 19, seed = 42)
 
   expect_true("null_models" %in% names(res))
   expect_s3_class(res$null_models, "data.frame")
-  expect_true(all(c("Filter", "Metric", "SES", "P_value") %in% names(res$null_models)))
+  expect_named(res$null_models, c("Contrast", "Test", "Layer", "Observed", "Null_mean",
+                                  "Null_sd", "SES", "P_upper", "P_lower", "P_two"))
+  expect_setequal(unique(res$null_models$Test), c("D_individuals", "C_stratified"))
+  expect_setequal(unique(res$null_models$Layer), c("Position", "Dispersion", "Volume"))
 })
 
 test_that("asc_null reproducibility with same seed", {
@@ -166,28 +169,10 @@ test_that("asc_null reproducibility with same seed", {
   base <- asc_paired(traits_10sp, abund,
                       sites = c("S1", "S1"), time = c("R", "I"), ref_time = "R")
 
-  r1 <- asc_null(base, n_perm = 50, seed = 123)
-  r2 <- asc_null(base, n_perm = 50, seed = 123)
+  r1 <- asc_null(base, n_perm = 49, seed = 123)
+  r2 <- asc_null(base, n_perm = 49, seed = 123)
 
   expect_identical(r1$null_models, r2$null_models)
-})
-
-test_that("asc_null Model B FRic is always NA", {
-  abund <- rbind(
-    Ref  = c(5, 10, 15, 20, 25, 10, 8, 4, 2, 1),
-    Comp = c(1, 2, 4, 8, 10, 25, 20, 15, 10, 5)
-  )
-
-  res <- asc_null(
-    asc_paired(traits_10sp, abund,
-               sites = c("S", "S"), time = c("R", "C"), ref_time = "R"),
-    n_perm = 10, seed = 1
-  )
-
-  fric_b <- res$null_models[res$null_models$Filter == "Quantitative" &
-                             res$null_models$Metric == "Volume (Delta FRic)", ]
-  expect_true(all(is.na(fric_b$SES)))
-  expect_true(all(is.na(fric_b$P_value)))
 })
 
 
