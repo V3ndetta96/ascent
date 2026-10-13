@@ -97,9 +97,9 @@ nm <- res$null_models
 pos <- nm[nm$Layer == "Position", c("Contrast", "Test", "SES", "P_upper", "P_lower")]
 ```
 
-**Reading.** At `Logged`, D gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^D", pos$Test)], 2)` for the centroid shift and C gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^C", pos$Test)], 2)`. At `Control`, where nothing changed in the simulation, D gives P = `r signif(pos$P_upper[pos$Contrast == "Control" & grepl("^D", pos$Test)], 2)`: under no change, about one site in twenty is expected to give P < 0.05 by chance. Read C only where D detects a change: it tells whether the change is organised by the species' traits (upper tail) or smaller than expected from them (lower tail).
+**Reading.** At `Logged`, D gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^D", pos$Test)], 2)` for the centroid shift and C gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^C", pos$Test)], 2)`. At `Control`, where nothing changed in the simulation, D gives P = `r signif(pos$P_upper[pos$Contrast == "Control" & grepl("^D", pos$Test)], 2)`: `r if (pos$P_upper[pos$Contrast == "Control" & grepl("^D", pos$Test)] > 0.05) "no evidence of change beyond sampling, as expected" else "a false alarm; under no change about one site in twenty gives P < 0.05 by chance"`. Read C only where D detects a change: it tells whether the change is organised by the species' traits (upper tail) or smaller than expected from them (lower tail).
 
-Volume rows show `NA`: almost every species was recorded in every survey, so the convex hull (set by the extreme species) did not change and ΔFRic is 0 in the data and in every permutation. FRic only responds when species at the edges of the functional space appear or disappear.
+At `Logged`, the volume shrank more than expected from sampling: some species at the edge of the functional space disappeared. At `Control`, the Volume rows show `NA`: the convex hull (set by the extreme species) did not change, so ΔFRic is 0 in the data and in every permutation. FRic only responds when species at the edges of the functional space appear or disappear.
 
 ---
 

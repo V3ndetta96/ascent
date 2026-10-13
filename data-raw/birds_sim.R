@@ -29,6 +29,8 @@ forest <- factor(ifelse(stats::runif(S) < 0.55, "yes", "no"), levels = c("no", "
 traits <- data.frame(Body_Mass = mass, Beak_Length = beak, Diet = diet, Forest_Dep = forest,
                      row.names = sp)
 
+set.seed(1)   # counts: seed for the abundances and Poisson draws
+
 # Expected abundances in the reference state (lognormal species abundance distribution)
 base <- exp(stats::rnorm(S, log(8), 1.0))
 
