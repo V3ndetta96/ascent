@@ -1,14 +1,51 @@
-#' Extract Functional Transitions and Species Leverage
+#' Functional Transitions: Species Leverage, Partition and Entities
 #'
 #' @description
-#' Calculates the multidimensional Functional Leverage of each species,
-#' quantifying their direct contribution to the positional shift (Layer 1 - Delta C)
-#' of the ecosystem.
+#' Describes \emph{who} moved the functional centroid (no p-values; for tests
+#' see \code{\link{asc_null}}):
+#' \itemize{
+#'   \item \strong{Species leverage}: contribution of each species to the
+#'     centroid displacement (Layer 1). Leverages add up exactly to the
+#'     displacement \eqn{||\Delta C||} for any reference point.
+#'   \item \strong{Partition}: share of the displacement due to species shared
+#'     by both states, gained (only in the comparison) and lost (only in the
+#'     reference).
+#'   \item \strong{Entities} (optional): share of the displacement that occurs
+#'     between functional entities (their total abundances change) and within
+#'     entities (which species dominates inside each entity changes). The two
+#'     parts add up exactly to the displacement.
+#' }
+#'
+#' @details
+#' Leverage of species \eqn{i} is \eqn{\Delta p_i \, (F_i - r) \cdot u}, where
+#' \eqn{u} is the unit vector of the displacement and \eqn{r} the reference
+#' point. The total does not depend on \eqn{r}, but how it is shared among
+#' species (and among shared, gained and lost species) does. The default
+#' \code{ref = "midpoint"} (half-way between the two centroids) is symmetric:
+#' it gives the same partition whichever state is called the reference, which
+#' matters for pairwise comparisons. The partition also reports its minimum
+#' and maximum across the three reference points; a wide range means the
+#' partition should be interpreted with caution.
+#'
+#' In version 0.1.1 the reference point was the reference centroid
+#' (\code{ref = "reference"}); per-species values differ from 0.1.1 unless
+#' that option is used.
 #'
 #' @param x An object of class \code{ascfcd} or \code{ascfcd_pw}.
+#' @param ref Character. Reference point for the projections:
+#'   \code{"midpoint"} (default), \code{"reference"} or \code{"comparison"}.
+#' @param entities Optional. An object from \code{\link{asc_entities}} or a
+#'   named vector (names = species) giving each species' entity.
 #' @param ... Further arguments passed to or from other methods.
 #'
-#' @return An S3 object of class \code{ascfcd_transitions}.
+#' @return An S3 object of class \code{ascfcd_transitions}: a list with one
+#'   element per contrast (or pair), each containing \code{species_leverage}
+#'   (columns \code{Species}, \code{Group}, \code{Delta_p}, \code{Projection},
+#'   \code{Leverage}; species absent from both states are omitted),
+#'   \code{partition} (columns \code{Group}, \code{Fraction},
+#'   \code{Min_across_refs}, \code{Max_across_refs}), \code{entities}
+#'   (\code{Shift}, \code{Between}, \code{Within}, \code{Within_fraction}, or
+#'   \code{NULL}), \code{shift} and \code{ref}.
 #'
 #' @examples
 #' traits <- data.frame(
@@ -21,6 +58,7 @@
 #'   Ref = c(0, 10, 25, 20, 5),
 #'   Imp = c(30, 15,  5,  0, 0)
 #' )
+#' colnames(abund) <- rownames(traits)
 #'
 #' res <- asc_paired(
 #'   traits, abund,
@@ -30,65 +68,88 @@
 #' )
 #' drivers <- asc_transitions(res)
 #' drivers$S1$species_leverage
+#' drivers$S1$partition
 #'
 #' @export
-asc_transitions <- function(x, ...) {
+asc_transitions <- function(x, ref = c("midpoint", "reference", "comparison"), entities = NULL, ...) {
   if (!inherits(x, c("ascfcd", "ascfcd_pw"))) {
     stop("Input must be of class 'ascfcd' or 'ascfcd_pw'.")
   }
-
+  ref <- match.arg(ref)
   F_mat <- x$F_space
-  entities <- names(x$directional_vectors)
-  res_list <- list()
+  ent <- .entity_vector(entities, rownames(F_mat))
 
-  for (s in entities) {
-    v_dir <- x$directional_vectors[[s]]
-    mag_v <- sqrt(sum(v_dir^2))
+  out <- lapply(names(x$directional_vectors), function(s) {
+    p_r <- as.numeric(x$p_ref[[s]]); p_c <- as.numeric(x$p_comp[[s]])
+    main <- .leverage_partition(p_r, p_c, F_mat, ref)
+    all_refs <- sapply(c("reference", "comparison", "midpoint"), function(rf) {
+      pl <- .leverage_partition(p_r, p_c, F_mat, rf)
+      pl$by_group / max(pl$shift, 1e-12)
+    })
+    lev <- main$by_species
+    lev <- lev[lev$Group != "absent", , drop = FALSE]
+    lev <- lev[order(abs(lev$Leverage), decreasing = TRUE), , drop = FALSE]
+    rownames(lev) <- NULL
+    list(species_leverage = lev,
+         partition = data.frame(Group = rownames(all_refs),
+                                Fraction = main$by_group / max(main$shift, 1e-12),
+                                Min_across_refs = apply(all_refs, 1, min),
+                                Max_across_refs = apply(all_refs, 1, max),
+                                row.names = NULL, stringsAsFactors = FALSE),
+         entities = if (!is.null(ent)) .entity_decomposition(p_r, p_c, F_mat, ent),
+         shift = main$shift, ref = ref)
+  })
+  names(out) <- names(x$directional_vectors)
+  class(out) <- "ascfcd_transitions"
+  out
+}
 
-    # Extraemos la demografía
-    p_r <- as.numeric(x$p_ref[[s]])
-    p_c <- as.numeric(x$p_comp[[s]])
-    delta_p <- p_c - p_r
-
-    if (mag_v < 1e-12) {
-      # Si no hay desplazamiento, el leverage es nulo
-      df_lev <- data.frame(Species = rownames(F_mat), Delta_p = delta_p, Projection = 0, Leverage = 0)
-    } else {
-      # Vector unitario direccional
-      u_dir <- v_dir / mag_v
-
-      # Ubicamos el centroide de origen según el tipo de objeto
-      if (inherits(x, "ascfcd")) {
-        c_base <- as.numeric(x$cwm_ref[[s]])
-      } else {
-        com_A <- strsplit(s, "_vs_")[[1]][1]
-        c_base <- as.numeric(x$cwm_global[com_A, ])
-      }
-
-      # Proyección ortogonal de cada especie sobre el vector direccional
-      projections <- numeric(nrow(F_mat))
-      for (i in seq_len(nrow(F_mat))) {
-        projections[i] <- sum((F_mat[i, ] - c_base) * u_dir)
-      }
-
-      # Cálculo del Leverage Multidimensional
-      leverage <- delta_p * projections
-
-      df_lev <- data.frame(
-        Species = rownames(F_mat),
-        Delta_p = delta_p,
-        Projection = projections,
-        Leverage = leverage
-      )
-    }
-
-    # Ordenamos por impacto absoluto (los mayores drivers arriba)
-    df_lev <- df_lev[order(abs(df_lev$Leverage), decreasing = TRUE), ]
-    rownames(df_lev) <- NULL
-
-    res_list[[s]] <- list(species_leverage = df_lev)
+# ------------------------------------------------------------------------------
+# Leverage and partition (internal)
+# ------------------------------------------------------------------------------
+.leverage_partition <- function(p_r, p_c, F_mat, ref = c("reference", "comparison", "midpoint")) {
+  ref <- match.arg(ref)
+  p_r <- p_r / sum(p_r); p_c <- p_c / sum(p_c)
+  Cr <- as.numeric(p_r %*% F_mat); Cc <- as.numeric(p_c %*% F_mat)
+  v <- Cc - Cr; nv <- sqrt(sum(v^2))
+  group <- ifelse(p_r > 0 & p_c > 0, "shared",
+           ifelse(p_r == 0 & p_c > 0, "gained",
+           ifelse(p_r > 0 & p_c == 0, "lost", "absent")))
+  if (nv < 1e-12) {
+    proj <- rep(0, length(p_r)); lev <- rep(0, length(p_r))
+  } else {
+    r0 <- switch(ref, reference = Cr, comparison = Cc, midpoint = (Cr + Cc) / 2)
+    proj <- as.numeric(sweep(F_mat, 2, r0) %*% (v / nv))
+    lev <- (p_c - p_r) * proj
   }
+  sums <- tapply(lev, factor(group, levels = c("shared", "gained", "lost", "absent")), sum)
+  sums[is.na(sums)] <- 0
+  list(by_species = data.frame(Species = rownames(F_mat), Group = group, Delta_p = p_c - p_r,
+                               Projection = proj, Leverage = lev, stringsAsFactors = FALSE),
+       by_group = sums[c("shared", "gained", "lost")],
+       shift = nv, ref = ref)
+}
 
-  class(res_list) <- "ascfcd_transitions"
-  return(res_list)
+# Exact decomposition of the centroid displacement into a part between
+# entities (changes in entity totals) and a part within entities (changes in
+# which species dominate inside each entity), projected on the displacement.
+.entity_decomposition <- function(p_r, p_c, F_mat, group) {
+  p_r <- p_r / sum(p_r); p_c <- p_c / sum(p_c)
+  v <- as.numeric((p_c - p_r) %*% F_mat); nv <- sqrt(sum(v^2))
+  if (nv < 1e-12) return(c(Shift = 0, Between = 0, Within = 0, Within_fraction = NA))
+  u <- v / nv
+  vb <- vw <- numeric(ncol(F_mat))
+  for (e in sort(unique(group))) {
+    i <- which(group == e)
+    Pr <- sum(p_r[i]); Pc <- sum(p_c[i])
+    mr <- if (Pr > 0) colSums(p_r[i] * F_mat[i, , drop = FALSE]) / Pr else NULL
+    mc <- if (Pc > 0) colSums(p_c[i] * F_mat[i, , drop = FALSE]) / Pc else NULL
+    if (is.null(mr)) mr <- mc
+    if (is.null(mc)) mc <- mr
+    if (is.null(mr)) next
+    vb <- vb + (Pc - Pr) * (mr + mc) / 2
+    vw <- vw + (Pr + Pc) / 2 * (mc - mr)
+  }
+  between <- sum(vb * u); within <- sum(vw * u)
+  c(Shift = nv, Between = between, Within = within, Within_fraction = within / nv)
 }

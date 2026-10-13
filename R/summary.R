@@ -31,17 +31,16 @@ summary.ascfcd <- function(object, ...) {
   cat("\n")
 
   if (!is.null(object$null_models)) {
-    cat("--- Multi-Level Null Model Evaluation ---\n")
-    cat("Struct: Incidence Filter | Quant: Demographic Filter | Identity: Trait Filter\n")
-    cat("Note: FRic under Quantitative filter is NA (incidence fixed -> hull invariant)\n\n")
-    print(object$null_models, row.names = FALSE)
+    cat("--- Null Models (D: sampling | C: traits, stratified) ---\n")
+    print(.read_null_tests(object$null_models, global = FALSE), row.names = FALSE)
     cat("\n")
+    .null_reading_guide(global = FALSE)
   } else {
-    cat("Null models not evaluated. Run asc_null() to test for structural, quantitative, and identity shifts.\n\n")
+    cat("Null models not evaluated. Run asc_null() to test each layer against sampling (D) and traits (C).\n\n")
   }
 
   # TOP 5 DRIVERS (Leverage Preview)
-  cat("--- Top Functional Drivers (Leverage Preview) ---\n")
+  cat("--- Top Functional Drivers (Leverage, midpoint reference) ---\n")
   trans <- asc_transitions(object)
   df_drivers <- data.frame(Contrast = character(), Top_5_Drivers = character(), stringsAsFactors = FALSE)
 
@@ -91,15 +90,21 @@ summary.ascfcd_pw <- function(object, ...) {
               if(all(is.na(fric_shifts))) "NA" else sprintf("%6.4f", mean(fric_shifts, na.rm = TRUE))))
 
   if (!is.null(object$null_models)) {
-    cat("--- Multi-Level Null Model Evaluation (Head) ---\n")
-    cat("Struct: Incidence Filter | Quant: Demographic Filter | Identity: Trait Filter\n")
-    cat("Note: FRic under Quantitative filter is NA (incidence fixed -> hull invariant)\n\n")
-    print(utils::head(object$null_models, 10), row.names = FALSE)
+    cat("--- Global Test Over All Communities (D: sampling | C: traits, stratified) ---\n")
+    print(.read_null_tests(object$null_models, global = TRUE), row.names = FALSE)
     cat("\n")
+    if (!is.null(object$site_contribution)) {
+      cat("--- Distance of Each Community to the Common Centroid ---\n")
+      sc <- object$site_contribution[order(-object$site_contribution$Distance_to_common_centroid), ]
+      sc[, -1] <- round(sc[, -1], 4)
+      print(utils::head(sc, 10), row.names = FALSE)
+      cat("\n")
+    }
+    .null_reading_guide(global = TRUE)
   }
 
   # TOP 5 DRIVERS ESPACIALES (Leverage Preview)
-  cat("--- Top Functional Drivers (Leverage Preview - Head) ---\n")
+  cat("--- Top Functional Drivers (Leverage, midpoint reference - Head) ---\n")
   trans <- asc_transitions(object)
   df_drivers <- data.frame(Contrast = character(), Top_5_Drivers = character(), stringsAsFactors = FALSE)
 
@@ -164,30 +169,31 @@ summary.ascfcd_entities <- function(object, ...) {
   cat("==================================================\n\n")
 
   df <- object$entity_classification
-  n_spp <- nrow(df)
-  n_ent <- length(unique(df$Entity_ID))
-
-  cat(sprintf("Total Species: %d\n", n_spp))
-  cat(sprintf("Functional Entities Identified: %d\n", n_ent))
-  cat(sprintf("Distance Metric: %s | Clustering Method: %s\n\n",
+  cat(sprintf("Total Species: %d | Functional Entities: %d\n", nrow(df), length(unique(df$Entity_ID))))
+  cat(sprintf("Distance Metric: %s | Clustering Method: %s\n",
               tools::toTitleCase(object$metric), object$method))
-
-  cat("--- Species Distribution per Entity ---\n")
-  dist_table <- table(df$Entity_ID)
-  print(dist_table)
-  cat("\n")
-
-  cat("--- Classification Preview (Head) ---\n")
+  if (!is.null(object$suggestions)) {
+    cat(sprintf("Suggested k -> silhouette: %d (max. mean silhouette %.2f) | Mojena: %d | gap: %d\n",
+                object$suggestions[["silhouette"]], object$silhouette_max,
+                object$suggestions[["mojena"]], object$suggestions[["gap"]]))
+    cat("Silhouette guide: > 0.5 clear groups; 0.25-0.5 weak; < 0.25 no clear groups. Gap = 1: no natural groups.\n")
+  }
+  cat("\n--- Species per Entity ---\n")
+  print(table(df$Entity_ID))
+  cat("\n--- Classification Preview (Head) ---\n")
   print(utils::head(df, 5), row.names = FALSE)
   cat("\n")
 
   invisible(df)
 }
 
-#' Summary for Functional Leverage Analysis
+#' Summary for Functional Transitions
 #'
 #' @description
-#' Provides an overview of the species leverage for each contrast.
+#' For each contrast, shows the species with the largest leverage, the
+#' partition of the centroid displacement among shared, gained and lost
+#' species (with its range across reference points) and, if entities were
+#' given, the split between and within entities.
 #'
 #' @param object An object of class \code{ascfcd_transitions}.
 #' @param n_sp Integer. Number of top species to display per contrast. Default is 5.
@@ -197,21 +203,72 @@ summary.ascfcd_entities <- function(object, ...) {
 #' @export
 summary.ascfcd_transitions <- function(object, n_sp = 5, ...) {
   cat("==================================================\n")
-  cat(" ASC-CFD: Functional Leverage Analysis \n")
+  cat(" ASC-CFD: Functional Transitions \n")
   cat("==================================================\n\n")
-
   cat(sprintf("Contrasts Analyzed: %d\n\n", length(object)))
 
   for (s in names(object)) {
-    cat(sprintf("--- %s ---\n", s))
-    df <- object[[s]]$species_leverage
-    print_df <- utils::head(df, n_sp)
-    # Round for display only
-    num_cols <- sapply(print_df, is.numeric)
-    print_df[, num_cols] <- round(print_df[, num_cols], 4)
-    print(print_df, row.names = FALSE)
+    o <- object[[s]]
+    cat(sprintf("--- %s (shift = %.4f, reference point: %s) ---\n", s, o$shift, o$ref))
+    df <- utils::head(o$species_leverage, n_sp)
+    num_cols <- vapply(df, is.numeric, logical(1))
+    df[, num_cols] <- round(df[, num_cols], 4)
+    print(df, row.names = FALSE)
+    cat("Partition of the shift:\n")
+    pt <- o$partition
+    pt[, -1] <- round(pt[, -1], 3)
+    print(pt, row.names = FALSE)
+    if (!is.null(o$entities)) {
+      cat(sprintf("Entities: between = %.4f | within = %.4f | within fraction = %.2f\n",
+                  o$entities[["Between"]], o$entities[["Within"]], o$entities[["Within_fraction"]]))
+    }
     cat("\n")
   }
-
+  cat("A wide Min-Max range across reference points means the partition depends on the reference: interpret with caution.\n\n")
   invisible(object)
+}
+
+# ==============================================================================
+# READING OF NULL MODEL TESTS (internal)
+# ==============================================================================
+#' @noRd
+.read_null_tests <- function(tab, global = FALSE, alpha = 0.05) {
+  isD <- grepl("^D", tab$Test)
+  if (global) {
+    p_used <- tab$P_upper
+    reading <- ifelse(!isD & !is.na(tab$P_lower) & tab$P_lower <= alpha,
+                      "less variation than expected from traits (compensation)",
+               ifelse(is.na(p_used) | p_used > alpha, "no evidence",
+               ifelse(isD, "more variation than sampling", "variation organised by traits")))
+  } else {
+    pos <- tab$Layer == "Position"
+    p_used <- ifelse(pos, tab$P_upper, tab$P_two)
+    reading <- ifelse(pos & !isD & !is.na(tab$P_lower) & tab$P_lower <= alpha,
+                      "smaller than expected from traits (compensation)",
+               ifelse(is.na(p_used) | p_used > alpha, "no evidence",
+               ifelse(isD, ifelse(pos, "larger than sampling",
+                                  ifelse(tab$SES > 0, "increase beyond sampling", "decrease beyond sampling")),
+                      ifelse(pos, "directed by traits",
+                             ifelse(tab$SES > 0, "increase linked to traits", "decrease linked to traits")))))
+  }
+  data.frame(Contrast = tab$Contrast, Test = tab$Test, Layer = tab$Layer,
+             Observed = signif(tab$Observed, 4), SES = round(tab$SES, 2),
+             P = signif(p_used, 3), P_lower = signif(tab$P_lower, 3), Reading = reading,
+             stringsAsFactors = FALSE)
+}
+
+#' @noRd
+.null_reading_guide <- function(global = FALSE) {
+  if (global) {
+    cat("P = upper tail. C lower tail (P_lower) <= 0.05: less variation among communities than\n",
+        "expected from the traits (compensation among communities).\n\n", sep = "")
+  } else {
+    cat("Position: P = upper tail (C lower tail = compensation). Dispersion, volume: P = two-tailed.\n",
+        "Guide: D no -> no evidence of change beyond sampling | D yes + C upper -> directed by traits |\n",
+        "D yes + C no -> real change without detectable trait structure | many within-entity shifts\n",
+        "(asc_transitions) with D_entities no -> replacement among similar species.\n",
+        "C is slightly liberal for dispersion and for individuals captured in groups: treat P close to 0.05 with caution.\n\n",
+        sep = "")
+  }
+  invisible(NULL)
 }

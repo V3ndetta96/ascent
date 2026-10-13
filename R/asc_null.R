@@ -1,215 +1,333 @@
-#' Multi-Level Null Models for Multidimensional Functional Shifts
+#' Null Models for Multi-Layer Functional Shifts
 #'
 #' @description
-#' Evaluates the statistical significance of functional shifts using three null models:
-#' Structural (Curveball), Quantitative (SAD Reshuffle), and Identity (Trait Shuffle).
+#' Tests each ASC-CFD layer (position, dispersion, volume) against two
+#' complementary null models, and dispatches on the class of \code{x}:
+#' \itemize{
+#'   \item objects from \code{\link{asc_paired}} get one set of tests per
+#'     contrast (reference vs comparison);
+#'   \item objects from \code{\link{asc_pairwise}} get a single
+#'     \strong{global test} over all communities at once (no p-value per pair).
+#' }
 #'
-#' @param x An object of class \code{ascfcd} or \code{ascfcd_pw}.
+#' @section Null model D (sampling):
+#' H0: the communities are samples of the same community. Individuals are
+#' pooled and reassigned at random keeping sample sizes. When both states of
+#' a contrast have replicates, whole replicates are permuted instead (D by
+#' samples), which accounts for variation among replicates (individuals that
+#' are captured in groups inflate D by individuals). D needs \strong{counts of
+#' individuals}; with relative abundances it is skipped with a warning.
+#'
+#' @section Null model C (traits, stratified):
+#' H0: the shift does not depend on which traits the species have. Abundances
+#' are kept and species coordinates are permuted only among species of similar
+#' abundance (groups of \code{stratum_size} species ranked by mean abundance).
+#' Stratification removes the bias of unrestricted trait permutation in
+#' empirical trait spaces. Upper tail: the shift is directed by traits.
+#' Lower tail: the shift is smaller than expected from the traits
+#' (compensation). C has low power for compensation between similar species:
+#' use \code{entities} for that. In the validation, C was slightly liberal for
+#' dispersion (6.5\% false positives at alpha = 0.05) and when individuals are
+#' captured in groups (7.2\%); interpret p-values close to 0.05 with caution.
+#' \code{stratum_size = Inf} gives the unstratified permutation among the
+#' species present, which was biased in empirical trait spaces and is not
+#' recommended.
+#'
+#' @section Entities:
+#' With \code{entities} (from \code{\link{asc_entities}} or a named vector
+#' assigning each species to an entity), D is repeated on counts summed by
+#' entity. "D significant for species but not for entities", together with a
+#' large fraction of the shift occurring within entities
+#' (\code{\link{asc_transitions}}), indicates replacement among functionally
+#' similar species (redundancy or compensation).
+#'
+#' @section Global test (pairwise objects):
+#' Statistics: mean distance of the community centroids to their common
+#' centroid (position), and the standard deviation among communities of FDis
+#' (dispersion) and FRic (volume). D global reassigns individuals among
+#' communities; C global applies one stratified trait permutation to all
+#' communities. Upper tail of D: communities differ more than samples of one
+#' community. Upper tail of C: the variation is organised by traits. Lower
+#' tail of C: less variation than expected from the traits (compensation among
+#' communities). The distance of each community to the common centroid is
+#' returned as a descriptive contribution.
+#'
+#' @param x An object of class \code{ascfcd} (from \code{asc_paired}) or
+#'   \code{ascfcd_pw} (from \code{asc_pairwise}).
 #' @param n_perm Integer. Number of permutations. Default is 999.
-#' @param seed Integer. Random seed for reproducibility.
+#' @param seed Integer or \code{NULL}. If given, results are reproducible and
+#'   the user's random number stream is left unchanged.
+#' @param stratum_size Integer. Number of species per abundance stratum in
+#'   null model C. Default 5 (the validated value). Strata group species of
+#'   similar abundance; larger values approach the unstratified permutation.
+#' @param entities Optional. An object from \code{\link{asc_entities}} or a
+#'   named vector (names = species) giving each species' entity.
 #'
-#' @note
-#' **Model A (Structural):** After curveball permutation, all species present
-#' receive uniform relative abundance (1/S_local). This means the null distribution
-#' for FDis conflates the effect of taxonomic identity with the assumption of
-#' equitability. The SES tests whether the observed shift is extreme given
-#' random species composition, *not* given random composition with the observed SAD.
+#' @return The input object with \code{null_models} appended: a data frame
+#'   with one row per contrast, test and layer, and columns \code{Contrast},
+#'   \code{Test}, \code{Layer}, \code{Observed}, \code{Null_mean},
+#'   \code{Null_sd}, \code{SES}, \code{P_upper}, \code{P_lower} and
+#'   \code{P_two} (two-tailed, centred on the null mean). P-values are
+#'   \eqn{(b + 1)/(n + 1)} and are not rounded. For pairwise objects,
+#'   \code{site_contribution} is also appended. \code{null_settings} records
+#'   the options used. Use \code{summary()} for a reading of each test.
 #'
-#' **Model B (Quantitative):** Because incidence is held fixed, the convex hull
-#' is invariant across permutations. Delta FRic under Model B is reported as
-#' \code{NA} (not applicable), not zero.
-#'
-#' **Model C (Identity):** Statistical power is limited when the regional species
-#' pool is small (< 15 species). With few species, the number of unique trait
-#' permutations is small, reducing the resolution of the null distribution.
-#' Consider increasing \code{n_perm} and interpreting marginal p-values
-#' (0.05 < p < 0.10) with caution.
-#'
-#' **Scope:** When multiple contrasts are evaluated simultaneously, the curveball
-#' operates on the full stacked matrix, assuming a shared regional species pool.
-#' For biogeographically independent sites, run \code{asc_null()} on each
-#' contrast separately.
-#'
-#' @importFrom vegan nullmodel
-#' @importFrom stats sd simulate
-#' @return The original object with an appended \code{null_models} data frame.
+#' @references
+#' Gower, J. C. (1971). A general coefficient of similarity and some of its
+#' properties. Biometrics, 27, 857-871.
 #'
 #' @examples
 #' \donttest{
 #' traits <- data.frame(
-#'   Mass = c(15, 30, 60, 150, 400),
-#'   Beak = c(10, 15, 28,  45,  85),
-#'   Diet = factor(c(0, 1, 1, 1, 0))
+#'   Mass = c(15, 30, 60, 150, 400, 20, 45, 90),
+#'   Beak = c(10, 15, 28,  45,  85, 12, 20, 35)
 #' )
-#' rownames(traits) <- paste0("Sp", 1:5)
+#' rownames(traits) <- paste0("Sp", 1:8)
 #'
 #' abund <- rbind(
-#'   Reference = c(0, 10, 25, 20, 5),
-#'   Impacted  = c(30, 15,  5,  0, 0)
+#'   Reference = c( 0, 10, 25, 20,  5, 8, 12, 3),
+#'   Impacted  = c(30, 15,  5,  0,  0, 20, 4, 1)
 #' )
+#' colnames(abund) <- rownames(traits)
 #'
-#' res <- asc_paired(
-#'   traits, abund,
-#'   sites = c("S1", "S1"),
-#'   time = c("Reference", "Impacted"),
-#'   ref_time = "Reference"
-#' )
+#' res <- asc_paired(traits, abund, sites = c("S1", "S1"),
+#'                   time = c("Reference", "Impacted"), ref_time = "Reference",
+#'                   dist_method = "euclidean")
 #' res <- asc_null(res, n_perm = 99, seed = 42)
 #' res$null_models
 #' }
 #'
 #' @export
-asc_null <- function(x, n_perm = 999, seed = NULL) {
+asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = NULL) {
 
-  if(!inherits(x, c("ascfcd", "ascfcd_pw"))) stop("Input object must be of class 'ascfcd' or 'ascfcd_pw'.")
+  if (!inherits(x, c("ascfcd", "ascfcd_pw"))) {
+    stop("Input object must be of class 'ascfcd' or 'ascfcd_pw'.")
+  }
+  n_perm <- as.integer(n_perm)
+  if (length(n_perm) != 1L || is.na(n_perm) || n_perm < 9L) stop("'n_perm' must be an integer >= 9.")
+  if (!is.numeric(stratum_size) || length(stratum_size) != 1L || stratum_size < 2) {
+    stop("'stratum_size' must be a number >= 2 (or Inf).")
+  }
 
-  # Set seed for reproducibility if provided
-  if(!is.null(seed)) set.seed(seed)
+  if (!is.null(seed)) {
+    return(withr::with_seed(seed, .asc_null_run(x, n_perm, stratum_size, entities, seed)))
+  }
+  .asc_null_run(x, n_perm, stratum_size, entities, seed)
+}
 
+# ------------------------------------------------------------------------------
+# Dispatcher (internal)
+# ------------------------------------------------------------------------------
+.asc_null_run <- function(x, n_perm, stratum_size, entities, seed) {
   F_mat <- x$F_space
-  entities <- names(x$directional_vectors)
+  counts <- x$counts
+  ent <- .entity_vector(entities, rownames(F_mat))
 
-  # Build M matrix with explicit entity-to-row mapping
-  M_list <- list()
-  entity_row_ref <- integer(length(entities))
-  entity_row_comp <- integer(length(entities))
-  names(entity_row_ref) <- names(entity_row_comp) <- entities
-
-  for(s in entities) {
-    M_list[[paste0(s, "_ref")]] <- x$p_ref[[s]]
-    M_list[[paste0(s, "_comp")]] <- x$p_comp[[s]]
-  }
-  M <- do.call(rbind, M_list)
-
-  # Map each entity to its ref/comp row indices in M (explicit, not positional)
-  for (j in seq_along(entities)) {
-    entity_row_ref[entities[j]]  <- 2L * j - 1L
-    entity_row_comp[entities[j]] <- 2L * j
+  if (is.null(counts)) {
+    warning("The object has no counts of individuals (abundances are not whole numbers): ",
+            "null model D is skipped and only C is evaluated.")
   }
 
-  # Validation: row count must equal 2 * number of entities
-  stopifnot(nrow(M) == 2L * length(entities))
-
-  M_bin <- ifelse(M > 0, 1, 0)
-  nm_struct <- vegan::nullmodel(M_bin, method = "curveball")
-  sims_struct <- stats::simulate(nm_struct, nsim = n_perm)
-
-  shuffle_nonzero <- function(vec) {
-    idx <- vec > 0
-    if(sum(idx) > 1) vec[idx] <- sample(vec[idx])
-    return(vec)
+  if (inherits(x, "ascfcd_pw")) {
+    if (!is.null(ent)) message("Entities are not used in the global test; they are ignored.")
+    X_use <- if (!is.null(counts)) counts else x$original_abund
+    tests <- list()
+    if (!is.null(counts)) tests$D <- .null_D_global(counts, F_mat, n_perm)
+    tests$C <- .null_C_global(X_use, F_mat, n_perm, stratum_size)
+    out <- do.call(rbind, tests)
+    out <- cbind(Contrast = "Global", out, stringsAsFactors = FALSE)
+    rownames(out) <- NULL
+    x$null_models <- out
+    x$site_contribution <- .site_contribution(X_use, F_mat)
+  } else {
+    res <- lapply(unique(x$sites), function(s) {
+      i_r <- which(x$sites == s & x$time == x$ref_time)
+      i_c <- which(x$sites == s & x$time != x$ref_time)
+      if (!length(i_r) || !length(i_c) || is.null(x$p_ref[[s]])) return(NULL)
+      replicates <- length(i_r) > 1 && length(i_c) > 1
+      parts <- list()
+      if (!is.null(counts)) {
+        R_mat <- counts[i_r, , drop = FALSE]; C_mat <- counts[i_c, , drop = FALSE]
+        parts$D <- if (replicates) .null_D_samples(R_mat, C_mat, F_mat, n_perm)
+                   else .null_D_individuals(colSums(R_mat), colSums(C_mat), F_mat, n_perm)
+      }
+      p_r <- as.numeric(x$p_ref[[s]]); p_c <- as.numeric(x$p_comp[[s]])
+      parts$C <- .null_C(p_r, p_c, F_mat, n_perm, stratum_size)
+      if (!is.null(ent) && !is.null(counts)) {
+        parts$E <- if (replicates) .null_D_samples_entities(R_mat, C_mat, F_mat, ent, n_perm)
+                   else .null_D_entities(colSums(R_mat), colSums(C_mat), F_mat, ent, n_perm)
+      }
+      cbind(Contrast = s, do.call(rbind, parts), stringsAsFactors = FALSE)
+    })
+    out <- do.call(rbind, res[!vapply(res, is.null, logical(1))])
+    rownames(out) <- NULL
+    x$null_models <- out
   }
+  x$null_settings <- list(n_perm = n_perm, stratum_size = stratum_size, seed = seed,
+                          n_entities = if (is.null(ent)) NULL else length(unique(ent)))
+  x
+}
 
-  # Containers for Model A (Structural) and Model C (Identity)
-  null_pos_A <- matrix(NA, n_perm, length(entities)); colnames(null_pos_A) <- entities
-  null_pos_B <- matrix(NA, n_perm, length(entities)); colnames(null_pos_B) <- entities
-  null_pos_C <- matrix(NA, n_perm, length(entities)); colnames(null_pos_C) <- entities
+# ------------------------------------------------------------------------------
+# Layers and evaluation (internal)
+# ------------------------------------------------------------------------------
+.layers <- function(p_r, p_c, F_mat) {
+  p_r <- p_r / sum(p_r); p_c <- p_c / sum(p_c)
+  v <- as.numeric((p_c - p_r) %*% F_mat)
+  tr <- .calc_core_topology(p_r, F_mat)
+  tc <- .calc_core_topology(p_c, F_mat)
+  c(pos = sqrt(sum(v^2)), fdis = tc$FDis - tr$FDis, fric = tc$FRic - tr$FRic)
+}
 
-  null_fdis_A <- matrix(NA, n_perm, length(entities)); colnames(null_fdis_A) <- entities
-  null_fdis_B <- matrix(NA, n_perm, length(entities)); colnames(null_fdis_B) <- entities
-  null_fdis_C <- matrix(NA, n_perm, length(entities)); colnames(null_fdis_C) <- entities
+.eval_null <- function(obs, null_dist) {
+  null_dist <- null_dist[is.finite(null_dist)]
+  n <- length(null_dist)
+  empty <- c(Observed = obs, Null_mean = NA, Null_sd = NA, SES = NA,
+             P_upper = NA, P_lower = NA, P_two = NA)
+  if (!is.finite(obs) || n < 2) return(empty)
+  m <- mean(null_dist); s <- stats::sd(null_dist)
+  if (s < 1e-12) { empty[c("Null_mean", "Null_sd", "SES")] <- c(m, s, NaN); return(empty) }
+  c(Observed = obs, Null_mean = m, Null_sd = s, SES = (obs - m) / s,
+    P_upper = (sum(null_dist >= obs) + 1) / (n + 1),
+    P_lower = (sum(null_dist <= obs) + 1) / (n + 1),
+    P_two   = (sum(abs(null_dist - m) >= abs(obs - m)) + 1) / (n + 1))
+}
 
-  null_fric_A <- matrix(NA, n_perm, length(entities)); colnames(null_fric_A) <- entities
-  # null_fric_B intentionally omitted: incidence is fixed under Model B,
-  # so the convex hull is invariant. FRic has no null distribution.
-  null_fric_C <- matrix(NA, n_perm, length(entities)); colnames(null_fric_C) <- entities
+.LAYER_NAMES <- c(pos = "Position", fdis = "Dispersion", fric = "Volume")
 
-  for (i in 1:n_perm) {
-    # Simulated matrices (A and B)
-    mat_A_bin <- sims_struct[, , i]
-    mat_A_rel <- sweep(mat_A_bin, 1, rowSums(mat_A_bin), "/"); mat_A_rel[is.na(mat_A_rel)] <- 0
-    # M already contains relative abundances; shuffle preserves row sums.
-    # Re-normalization is defensive (guards against floating-point drift).
-    mat_B <- t(apply(M, 1, shuffle_nonzero))
-    mat_B_rel <- mat_B  # already relative; no sweep needed
+.layer_table <- function(obs, null_mat, test) {
+  do.call(rbind, lapply(c("pos", "fdis", "fric"), function(k) {
+    e <- .eval_null(obs[[k]], null_mat[, k])
+    data.frame(Test = test, Layer = .LAYER_NAMES[[k]], t(e), row.names = NULL,
+               stringsAsFactors = FALSE)
+  }))
+}
 
-    # Model C: Shuffled Trait Space
-    F_mat_shuf <- F_mat[sample(nrow(F_mat)), , drop = FALSE]
-
-    row_idx <- 1
-    for(s in entities) {
-      r_idx <- entity_row_ref[s]
-      c_idx <- entity_row_comp[s]
-
-      # --- MODEL A: STRUCTURAL (Curveball) ---
-      c_r_A <- mat_A_rel[r_idx, , drop=FALSE] %*% F_mat
-      c_c_A <- mat_A_rel[c_idx, , drop=FALSE] %*% F_mat
-      null_pos_A[i, s] <- sqrt(sum((c_c_A - c_r_A)^2))
-      topo_r_A <- .calc_core_topology(mat_A_rel[r_idx, ], F_mat)
-      topo_c_A <- .calc_core_topology(mat_A_rel[c_idx, ], F_mat)
-      null_fdis_A[i, s] <- topo_c_A$FDis - topo_r_A$FDis
-      null_fric_A[i, s] <- topo_c_A$FRic - topo_r_A$FRic
-
-      # --- MODEL B: QUANTITATIVE (SAD Reshuffle) ---
-      c_r_B <- mat_B_rel[r_idx, , drop=FALSE] %*% F_mat
-      c_c_B <- mat_B_rel[c_idx, , drop=FALSE] %*% F_mat
-      null_pos_B[i, s] <- sqrt(sum((c_c_B - c_r_B)^2))
-      topo_r_B <- .calc_core_topology(mat_B_rel[r_idx, ], F_mat)
-      topo_c_B <- .calc_core_topology(mat_B_rel[c_idx, ], F_mat)
-      null_fdis_B[i, s] <- topo_c_B$FDis - topo_r_B$FDis
-      # FRic under Model B: not evaluated (incidence fixed -> hull invariant)
-
-      # --- MODEL C: IDENTITY (Trait Shuffle) ---
-      c_r_C <- M[r_idx, , drop=FALSE] %*% F_mat_shuf
-      c_c_C <- M[c_idx, , drop=FALSE] %*% F_mat_shuf
-      null_pos_C[i, s] <- sqrt(sum((c_c_C - c_r_C)^2))
-      topo_r_C <- .calc_core_topology(as.numeric(M[r_idx, ]), F_mat_shuf)
-      topo_c_C <- .calc_core_topology(as.numeric(M[c_idx, ]), F_mat_shuf)
-      null_fdis_C[i, s] <- topo_c_C$FDis - topo_r_C$FDis
-      null_fric_C[i, s] <- topo_c_C$FRic - topo_r_C$FRic
-    }
+# ------------------------------------------------------------------------------
+# Null model D (internal)
+# ------------------------------------------------------------------------------
+.null_D_individuals <- function(x_r, x_c, F_mat, n_perm, test = "D_individuals") {
+  S <- length(x_r); tot <- x_r + x_c
+  lab <- rep.int(seq_len(S), tot); N <- length(lab); n_r <- sum(x_r)
+  nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
+  for (i in seq_len(n_perm)) {
+    xr <- tabulate(lab[sample.int(N, n_r)], S)
+    nul[i, ] <- .layers(xr, tot - xr, F_mat)
   }
+  .layer_table(.layers(x_r, x_c, F_mat), nul, test)
+}
 
-  # Evaluation helper with robust sd guard
-  eval_null <- function(obs, null_dist, two_tailed = FALSE) {
-    if (all(is.na(null_dist))) return(list(SES = NA_real_, P = NA_real_))
-    null_dist_clean <- null_dist[!is.na(null_dist)]
-    if (length(null_dist_clean) < 2) return(list(SES = NA_real_, P = NA_real_))
-    sd_val <- stats::sd(null_dist_clean)
-    if (sd_val < 1e-12) return(list(SES = NaN, P = 1.000))
-    ses <- (obs - mean(null_dist_clean)) / sd_val
-    n_eff <- length(null_dist_clean)
-    pval <- if(two_tailed) {
-      (sum(abs(null_dist_clean) >= abs(obs)) + 1) / (n_eff + 1)
-    } else {
-      (sum(null_dist_clean >= obs) + 1) / (n_eff + 1)
-    }
-    return(list(SES = ses, P = pval))
+.null_D_samples <- function(R_mat, C_mat, F_mat, n_perm, test = "D_samples") {
+  rel <- function(M) M / rowSums(M)
+  A <- rbind(rel(R_mat), rel(C_mat)); k_r <- nrow(R_mat); K <- nrow(A)
+  avg <- function(idx) colMeans(A[idx, , drop = FALSE])
+  obs <- .layers(avg(seq_len(k_r)), avg((k_r + 1):K), F_mat)
+  n_comb <- choose(K, k_r)
+  if (n_comb <= n_perm) {
+    combs <- utils::combn(K, k_r, simplify = FALSE)
+    combs <- combs[!vapply(combs, function(cc) identical(cc, seq_len(k_r)), logical(1))]
+  } else {
+    combs <- replicate(n_perm, sort(sample.int(K, k_r)), simplify = FALSE)
   }
+  nul <- t(vapply(combs, function(cc) .layers(avg(cc), avg(setdiff(seq_len(K), cc)), F_mat),
+                  numeric(3)))
+  colnames(nul) <- c("pos", "fdis", "fric")
+  .layer_table(obs, nul, test)
+}
 
-  df_res <- data.frame()
-  for(s in entities) {
-    obs_pos <- if(!is.null(x$site_results[[s]]$abs_dist)) x$site_results[[s]]$abs_dist else x$pairwise_results$Delta_C_abs[x$pairwise_results$Community_A == strsplit(s, "_vs_")[[1]][1] & x$pairwise_results$Community_B == strsplit(s, "_vs_")[[1]][2]]
-    obs_fdis <- if(!is.null(x$site_results[[s]]$Delta_FDis)) x$site_results[[s]]$Delta_FDis else x$pairwise_results$Delta_FDis[x$pairwise_results$Community_A == strsplit(s, "_vs_")[[1]][1] & x$pairwise_results$Community_B == strsplit(s, "_vs_")[[1]][2]]
-    obs_fric <- if(!is.null(x$site_results[[s]]$Delta_FRic)) x$site_results[[s]]$Delta_FRic else x$pairwise_results$Delta_FRic[x$pairwise_results$Community_A == strsplit(s, "_vs_")[[1]][1] & x$pairwise_results$Community_B == strsplit(s, "_vs_")[[1]][2]]
+# ------------------------------------------------------------------------------
+# Null model C, stratified (internal)
+# ------------------------------------------------------------------------------
+.abundance_strata <- function(p_mean, idx, stratum_size) {
+  ord <- idx[order(p_mean[idx], decreasing = TRUE)]
+  g <- ceiling(seq_along(ord) / stratum_size)
+  # a last stratum with a single species is merged with the previous one
+  if (length(g) > 1 && sum(g == max(g)) == 1) g[g == max(g)] <- max(g) - 1
+  split(ord, g)
+}
 
-    e_pos_A <- eval_null(obs_pos, null_pos_A[, s], FALSE)
-    e_pos_B <- eval_null(obs_pos, null_pos_B[, s], FALSE)
-    e_pos_C <- eval_null(obs_pos, null_pos_C[, s], FALSE)
-
-    e_fdis_A <- eval_null(obs_fdis, null_fdis_A[, s], TRUE)
-    e_fdis_B <- eval_null(obs_fdis, null_fdis_B[, s], TRUE)
-    e_fdis_C <- eval_null(obs_fdis, null_fdis_C[, s], TRUE)
-
-    e_fric_A <- eval_null(obs_fric, null_fric_A[, s], TRUE)
-    # FRic under Model B: bypass (not applicable)
-    e_fric_B <- list(SES = NA_real_, P = NA_real_)
-    e_fric_C <- eval_null(obs_fric, null_fric_C[, s], TRUE)
-
-    df_res <- rbind(df_res,
-                    data.frame(Contrast = s, Filter = "Structural", Metric = "Position (Delta C)", Observed = round(obs_pos, 4), SES = round(e_pos_A$SES, 2), P_value = round(e_pos_A$P, 3)),
-                    data.frame(Contrast = s, Filter = "Quantitative", Metric = "Position (Delta C)", Observed = round(obs_pos, 4), SES = round(e_pos_B$SES, 2), P_value = round(e_pos_B$P, 3)),
-                    data.frame(Contrast = s, Filter = "Identity", Metric = "Position (Delta C)", Observed = round(obs_pos, 4), SES = round(e_pos_C$SES, 2), P_value = round(e_pos_C$P, 3)),
-
-                    data.frame(Contrast = s, Filter = "Structural", Metric = "Dispersion (Delta FDis)", Observed = round(obs_fdis, 4), SES = round(e_fdis_A$SES, 2), P_value = round(e_fdis_A$P, 3)),
-                    data.frame(Contrast = s, Filter = "Quantitative", Metric = "Dispersion (Delta FDis)", Observed = round(obs_fdis, 4), SES = round(e_fdis_B$SES, 2), P_value = round(e_fdis_B$P, 3)),
-                    data.frame(Contrast = s, Filter = "Identity", Metric = "Dispersion (Delta FDis)", Observed = round(obs_fdis, 4), SES = round(e_fdis_C$SES, 2), P_value = round(e_fdis_C$P, 3)),
-
-                    data.frame(Contrast = s, Filter = "Structural", Metric = "Volume (Delta FRic)", Observed = round(obs_fric, 4), SES = round(e_fric_A$SES, 2), P_value = round(e_fric_A$P, 3)),
-                    data.frame(Contrast = s, Filter = "Quantitative", Metric = "Volume (Delta FRic)", Observed = round(obs_fric, 4), SES = round(e_fric_B$SES, 2), P_value = round(e_fric_B$P, 3)),
-                    data.frame(Contrast = s, Filter = "Identity", Metric = "Volume (Delta FRic)", Observed = round(obs_fric, 4), SES = round(e_fric_C$SES, 2), P_value = round(e_fric_C$P, 3))
-    )
+.null_C <- function(p_r, p_c, F_mat, n_perm, stratum_size, test = "C_stratified") {
+  idx <- which(p_r > 0 | p_c > 0)
+  strata <- .abundance_strata((p_r / sum(p_r) + p_c / sum(p_c)) / 2, idx, stratum_size)
+  nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
+  for (i in seq_len(n_perm)) {
+    Fp <- F_mat
+    for (gr in strata) if (length(gr) > 1) Fp[gr, ] <- F_mat[gr[sample.int(length(gr))], , drop = FALSE]
+    nul[i, ] <- .layers(p_r, p_c, Fp)
   }
-  x$null_models <- df_res
-  return(x)
+  .layer_table(.layers(p_r, p_c, F_mat), nul, test)
+}
+
+# ------------------------------------------------------------------------------
+# Entities (internal)
+# ------------------------------------------------------------------------------
+.entity_vector <- function(entities, species) {
+  if (is.null(entities)) return(NULL)
+  if (inherits(entities, "ascfcd_entities")) entities <- entities$membership
+  if (is.null(names(entities)) || !all(species %in% names(entities))) {
+    stop("'entities' must assign an entity to every species (a named vector or an asc_entities() object).")
+  }
+  entities[species]
+}
+
+.aggregate_entities <- function(x, F_mat, group) {
+  x_e <- tapply(x, group, sum)
+  G <- rowsum(F_mat, group) / as.vector(table(group))
+  list(x = as.numeric(x_e[rownames(G)]), G = G)
+}
+
+.null_D_entities <- function(x_r, x_c, F_mat, group, n_perm) {
+  ar <- .aggregate_entities(x_r, F_mat, group); ac <- .aggregate_entities(x_c, F_mat, group)
+  .null_D_individuals(ar$x, ac$x, ar$G, n_perm, test = "D_entities")
+}
+
+.null_D_samples_entities <- function(R_mat, C_mat, F_mat, group, n_perm) {
+  agg <- function(M) t(rowsum(t(M), group))
+  G <- rowsum(F_mat, group) / as.vector(table(group))
+  Ra <- agg(R_mat)[, rownames(G), drop = FALSE]; Ca <- agg(C_mat)[, rownames(G), drop = FALSE]
+  .null_D_samples(Ra, Ca, G, n_perm, test = "D_entities_samples")
+}
+
+# ------------------------------------------------------------------------------
+# Global test for pairwise objects (internal)
+# ------------------------------------------------------------------------------
+.layers_global <- function(X, F_mat) {
+  P <- X / rowSums(X)
+  C <- P %*% F_mat
+  Cbar <- colMeans(C)
+  topo <- lapply(seq_len(nrow(P)), function(k) .calc_core_topology(P[k, ], F_mat))
+  fdis <- vapply(topo, `[[`, numeric(1), "FDis"); fric <- vapply(topo, `[[`, numeric(1), "FRic")
+  c(pos  = mean(sqrt(rowSums(sweep(C, 2, Cbar)^2))),
+    fdis = stats::sd(fdis),
+    fric = if (sum(is.finite(fric)) >= 2) stats::sd(fric, na.rm = TRUE) else NA_real_)
+}
+
+.site_contribution <- function(X, F_mat) {
+  P <- X / rowSums(X); C <- P %*% F_mat; Cbar <- colMeans(C)
+  d <- sqrt(rowSums(sweep(C, 2, Cbar)^2))
+  data.frame(Community = rownames(X), Distance_to_common_centroid = d,
+             Fraction = d / sum(d), row.names = NULL, stringsAsFactors = FALSE)
+}
+
+.null_D_global <- function(X, F_mat, n_perm) {
+  S <- ncol(X); n_k <- rowSums(X); K <- nrow(X)
+  lab <- rep.int(seq_len(S), colSums(X)); site <- rep.int(seq_len(K), n_k)
+  nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
+  for (i in seq_len(n_perm)) {
+    Xp <- matrix(tabulate((site - 1L) * S + sample(lab), K * S), K, S, byrow = TRUE)
+    nul[i, ] <- .layers_global(Xp, F_mat)
+  }
+  .layer_table(.layers_global(X, F_mat), nul, "D_global")
+}
+
+.null_C_global <- function(X, F_mat, n_perm, stratum_size) {
+  present <- which(colSums(X) > 0)
+  strata <- .abundance_strata(colMeans(X / rowSums(X)), present, stratum_size)
+  nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
+  for (i in seq_len(n_perm)) {
+    Fp <- F_mat
+    for (gr in strata) if (length(gr) > 1) Fp[gr, ] <- F_mat[gr[sample.int(length(gr))], , drop = FALSE]
+    nul[i, ] <- .layers_global(X, Fp)
+  }
+  .layer_table(.layers_global(X, F_mat), nul, "C_global_stratified")
 }

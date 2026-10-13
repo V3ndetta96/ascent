@@ -39,6 +39,11 @@ print.ascfcd_entities <- function(x, ...) {
   cat("ASC-CFD Functional Entities Classification\n")
   cat(sprintf("  Species: %d | Entities: %d | Metric: %s | Method: %s\n",
               n_spp, n_ent, x$metric, x$method))
+  if (!is.null(x$suggestions)) {
+    cat(sprintf("  Suggested k: silhouette %d (max %.2f), Mojena %d, gap %d\n",
+                x$suggestions[["silhouette"]], x$silhouette_max,
+                x$suggestions[["mojena"]], x$suggestions[["gap"]]))
+  }
   cat("Use summary() for full results.\n")
   invisible(x)
 }
