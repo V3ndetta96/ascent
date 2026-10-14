@@ -5,7 +5,7 @@
 #' clustering (Gower distance and Ward's method by default). If neither
 #' \code{k} nor \code{h} is given, the number of entities is chosen as the one
 #' with the highest mean silhouette width. The result can be passed to
-#' \code{\link{asc_null}} (D on counts summed by entity) and
+#' \code{\link{asc_null}} (A on counts summed by entity) and
 #' \code{\link{asc_transitions}} (displacement between vs within entities),
 #' which is the recommended way to detect replacement among functionally
 #' similar species (redundancy or compensation).

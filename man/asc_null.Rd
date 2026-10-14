@@ -16,7 +16,7 @@ asc_null(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = NULL)
 the user's random number stream is left unchanged.}
 
 \item{stratum_size}{Integer. Number of species per abundance stratum in
-null model C. Default 5 (the validated value). Strata group species of
+null model B. Default 5 (the validated value). Strata group species of
 similar abundance; larger values approach the unstratified permutation.}
 
 \item{entities}{Optional. An object from \code{\link{asc_entities}} or a
@@ -41,18 +41,20 @@ contrast (reference vs comparison);
 \item objects from \code{\link{asc_pairwise}} get a single
 \strong{global test} over all communities at once (no p-value per pair).
 }
+The letters differ from version 0.1.x: A is now the sampling null model and
+B the stratified trait null model (the 0.1.x models A, B and C were removed).
 }
-\section{Null model D (sampling)}{
+\section{Null model A (sampling)}{
 
 H0: the communities are samples of the same community. Individuals are
 pooled and reassigned at random keeping sample sizes. When both states of
-a contrast have replicates, whole replicates are permuted instead (D by
+a contrast have replicates, whole replicates are permuted instead (A by
 samples), which accounts for variation among replicates (individuals that
-are captured in groups inflate D by individuals). D needs \strong{counts of
+are captured in groups inflate A by individuals). A needs \strong{counts of
 individuals}; with relative abundances it is skipped with a warning.
 }
 
-\section{Null model C (traits, stratified)}{
+\section{Null model B (traits, stratified)}{
 
 H0: the shift does not depend on which traits the species have. Abundances
 are kept and species coordinates are permuted only among species of similar
@@ -60,8 +62,8 @@ abundance (groups of \code{stratum_size} species ranked by mean abundance).
 Stratification removes the bias of unrestricted trait permutation in
 empirical trait spaces. Upper tail: the shift is directed by traits.
 Lower tail: the shift is smaller than expected from the traits
-(compensation). C has low power for compensation between similar species:
-use \code{entities} for that. In the validation, C was slightly liberal for
+(compensation). B has low power for compensation between similar species:
+use \code{entities} for that. In the validation, B was slightly liberal for
 dispersion (6.5\\% false positives at alpha = 0.05) and when individuals are
 captured in groups (7.2\\%); interpret p-values close to 0.05 with caution.
 \code{stratum_size = Inf} gives the unstratified permutation among the
@@ -72,8 +74,8 @@ recommended.
 \section{Entities}{
 
 With \code{entities} (from \code{\link{asc_entities}} or a named vector
-assigning each species to an entity), D is repeated on counts summed by
-entity. "D significant for species but not for entities", together with a
+assigning each species to an entity), A is repeated on counts summed by
+entity. "A significant for species but not for entities", together with a
 large fraction of the shift occurring within entities
 (\code{\link{asc_transitions}}), indicates replacement among functionally
 similar species (redundancy or compensation).
@@ -83,11 +85,11 @@ similar species (redundancy or compensation).
 
 Statistics: mean distance of the community centroids to their common
 centroid (position), and the standard deviation among communities of FDis
-(dispersion) and FRic (volume). D global reassigns individuals among
-communities; C global applies one stratified trait permutation to all
-communities. Upper tail of D: communities differ more than samples of one
-community. Upper tail of C: the variation is organised by traits. Lower
-tail of C: less variation than expected from the traits (compensation among
+(dispersion) and FRic (volume). A global reassigns individuals among
+communities; B global applies one stratified trait permutation to all
+communities. Upper tail of A: communities differ more than samples of one
+community. Upper tail of B: the variation is organised by traits. Lower
+tail of B: less variation than expected from the traits (compensation among
 communities). The distance of each community to the common centroid is
 returned as a descriptive contribution.
 }

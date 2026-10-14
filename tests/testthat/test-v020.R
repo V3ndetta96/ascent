@@ -1,7 +1,7 @@
 # ==============================================================================
 # test-v020.R — Tests for the 0.2.0 features
 # ==============================================================================
-# Null models D / C stratified / entities, global test, seed handling,
+# Null models A / B stratified / entities, global test, seed handling,
 # matching of species by name, transitions (midpoint, partition, entities),
 # asc_entities and the Gower square-root correction.
 # ==============================================================================
@@ -39,13 +39,13 @@ pair_rep <- function(ab = ab_rep, ...) {
 # ==============================================================================
 # asc_null: dispatch, p-values, seed
 # ==============================================================================
-test_that("replicates give D by samples; single samples give D by individuals", {
+test_that("replicates give A by samples; single samples give A by individuals", {
   r_rep <- asc_null(pair_rep(), n_perm = 19, seed = 1)
-  expect_setequal(unique(r_rep$null_models$Test), c("D_samples", "C_stratified"))
+  expect_setequal(unique(r_rep$null_models$Test), c("A_samples", "B_stratified"))
 
   r_one <- asc_null(asc_paired(tr, ab2, sites = c("S", "S"), time = c("R", "I"), ref_time = "R"),
                     n_perm = 19, seed = 1)
-  expect_setequal(unique(r_one$null_models$Test), c("D_individuals", "C_stratified"))
+  expect_setequal(unique(r_one$null_models$Test), c("A_individuals", "B_stratified"))
   expect_equal(r_one$null_settings$stratum_size, 5)
 })
 
@@ -57,11 +57,11 @@ test_that("p-values are (b + 1) / (n + 1) and lie in (0, 1]", {
   expect_true(all(abs(p * 100 - round(p * 100)) < 1e-9))
 })
 
-test_that("identical communities give no shift and P_upper = 1 for D position", {
+test_that("identical communities give no shift and P_upper = 1 for A position", {
   ab <- rbind(A = ab2[1, ], B = ab2[1, ])
   r <- asc_null(asc_paired(tr, ab, sites = c("S", "S"), time = c("R", "C"), ref_time = "R"),
                 n_perm = 19, seed = 3)
-  d_pos <- r$null_models[r$null_models$Test == "D_individuals" & r$null_models$Layer == "Position", ]
+  d_pos <- r$null_models[r$null_models$Test == "A_individuals" & r$null_models$Layer == "Position", ]
   expect_equal(d_pos$Observed, 0, tolerance = 1e-12)
   expect_equal(d_pos$P_upper, 1)
 })
@@ -73,27 +73,27 @@ test_that("asc_null with a seed leaves the user's random stream unchanged", {
   expect_identical(a, b)
 })
 
-test_that("non-integer abundances: warning, D skipped, only C evaluated", {
+test_that("non-integer abundances: warning, A skipped, only B evaluated", {
   ab <- ab2 / rowSums(ab2)
   x <- suppressWarnings(asc_paired(tr, ab, sites = c("S", "S"), time = c("R", "I"), ref_time = "R"))
   expect_warning(r <- asc_null(x, n_perm = 19, seed = 1), "no counts")
-  expect_setequal(unique(r$null_models$Test), "C_stratified")
+  expect_setequal(unique(r$null_models$Test), "B_stratified")
 })
 
-test_that("entities add the D test on entity totals", {
+test_that("entities add the A test on entity totals", {
   ent <- stats::setNames(paste0("E", c(1, 1, 2, 2, 2, 3, 3, 4, 4, 4)), rownames(tr))
   r <- asc_null(pair_rep(), n_perm = 19, seed = 1, entities = ent)
-  expect_true("D_entities_samples" %in% r$null_models$Test)
+  expect_true("A_entities_samples" %in% r$null_models$Test)
   r1 <- asc_null(asc_paired(tr, ab2, sites = c("S", "S"), time = c("R", "I"), ref_time = "R"),
                  n_perm = 19, seed = 1, entities = ent)
-  expect_true("D_entities" %in% r1$null_models$Test)
+  expect_true("A_entities" %in% r1$null_models$Test)
 })
 
 test_that("pairwise objects get one global test and site contributions", {
   ab <- rbind(A = ab_rep[1, ], B = ab_rep[2, ], C = ab_rep[4, ], D = ab_rep[5, ])
   r <- asc_null(asc_pairwise(tr, ab), n_perm = 19, seed = 4)
   expect_true(all(r$null_models$Contrast == "Global"))
-  expect_setequal(unique(r$null_models$Test), c("D_global", "C_global_stratified"))
+  expect_setequal(unique(r$null_models$Test), c("A_global", "B_global_stratified"))
   expect_equal(nrow(r$site_contribution), 4)
   expect_equal(sum(r$site_contribution$Fraction), 1, tolerance = 1e-12)
 })

@@ -9,24 +9,26 @@
 #'   \item objects from \code{\link{asc_pairwise}} get a single
 #'     \strong{global test} over all communities at once (no p-value per pair).
 #' }
+#' The letters differ from version 0.1.x: A is now the sampling null model and
+#' B the stratified trait null model (the 0.1.x models A, B and C were removed).
 #'
-#' @section Null model D (sampling):
+#' @section Null model A (sampling):
 #' H0: the communities are samples of the same community. Individuals are
 #' pooled and reassigned at random keeping sample sizes. When both states of
-#' a contrast have replicates, whole replicates are permuted instead (D by
+#' a contrast have replicates, whole replicates are permuted instead (A by
 #' samples), which accounts for variation among replicates (individuals that
-#' are captured in groups inflate D by individuals). D needs \strong{counts of
+#' are captured in groups inflate A by individuals). A needs \strong{counts of
 #' individuals}; with relative abundances it is skipped with a warning.
 #'
-#' @section Null model C (traits, stratified):
+#' @section Null model B (traits, stratified):
 #' H0: the shift does not depend on which traits the species have. Abundances
 #' are kept and species coordinates are permuted only among species of similar
 #' abundance (groups of \code{stratum_size} species ranked by mean abundance).
 #' Stratification removes the bias of unrestricted trait permutation in
 #' empirical trait spaces. Upper tail: the shift is directed by traits.
 #' Lower tail: the shift is smaller than expected from the traits
-#' (compensation). C has low power for compensation between similar species:
-#' use \code{entities} for that. In the validation, C was slightly liberal for
+#' (compensation). B has low power for compensation between similar species:
+#' use \code{entities} for that. In the validation, B was slightly liberal for
 #' dispersion (6.5\% false positives at alpha = 0.05) and when individuals are
 #' captured in groups (7.2\%); interpret p-values close to 0.05 with caution.
 #' \code{stratum_size = Inf} gives the unstratified permutation among the
@@ -35,8 +37,8 @@
 #'
 #' @section Entities:
 #' With \code{entities} (from \code{\link{asc_entities}} or a named vector
-#' assigning each species to an entity), D is repeated on counts summed by
-#' entity. "D significant for species but not for entities", together with a
+#' assigning each species to an entity), A is repeated on counts summed by
+#' entity. "A significant for species but not for entities", together with a
 #' large fraction of the shift occurring within entities
 #' (\code{\link{asc_transitions}}), indicates replacement among functionally
 #' similar species (redundancy or compensation).
@@ -44,11 +46,11 @@
 #' @section Global test (pairwise objects):
 #' Statistics: mean distance of the community centroids to their common
 #' centroid (position), and the standard deviation among communities of FDis
-#' (dispersion) and FRic (volume). D global reassigns individuals among
-#' communities; C global applies one stratified trait permutation to all
-#' communities. Upper tail of D: communities differ more than samples of one
-#' community. Upper tail of C: the variation is organised by traits. Lower
-#' tail of C: less variation than expected from the traits (compensation among
+#' (dispersion) and FRic (volume). A global reassigns individuals among
+#' communities; B global applies one stratified trait permutation to all
+#' communities. Upper tail of A: communities differ more than samples of one
+#' community. Upper tail of B: the variation is organised by traits. Lower
+#' tail of B: less variation than expected from the traits (compensation among
 #' communities). The distance of each community to the common centroid is
 #' returned as a descriptive contribution.
 #'
@@ -58,7 +60,7 @@
 #' @param seed Integer or \code{NULL}. If given, results are reproducible and
 #'   the user's random number stream is left unchanged.
 #' @param stratum_size Integer. Number of species per abundance stratum in
-#'   null model C. Default 5 (the validated value). Strata group species of
+#'   null model B. Default 5 (the validated value). Strata group species of
 #'   similar abundance; larger values approach the unstratified permutation.
 #' @param entities Optional. An object from \code{\link{asc_entities}} or a
 #'   named vector (names = species) giving each species' entity.
@@ -125,15 +127,15 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
 
   if (is.null(counts)) {
     warning("The object has no counts of individuals (abundances are not whole numbers): ",
-            "null model D is skipped and only C is evaluated.")
+            "null model A is skipped and only B is evaluated.")
   }
 
   if (inherits(x, "ascfcd_pw")) {
     if (!is.null(ent)) message("Entities are not used in the global test; they are ignored.")
     X_use <- if (!is.null(counts)) counts else x$original_abund
     tests <- list()
-    if (!is.null(counts)) tests$D <- .null_D_global(counts, F_mat, n_perm)
-    tests$C <- .null_C_global(X_use, F_mat, n_perm, stratum_size)
+    if (!is.null(counts)) tests$A <- .null_A_global(counts, F_mat, n_perm)
+    tests$B <- .null_B_global(X_use, F_mat, n_perm, stratum_size)
     out <- do.call(rbind, tests)
     out <- cbind(Contrast = "Global", out, stringsAsFactors = FALSE)
     rownames(out) <- NULL
@@ -148,14 +150,14 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
       parts <- list()
       if (!is.null(counts)) {
         R_mat <- counts[i_r, , drop = FALSE]; C_mat <- counts[i_c, , drop = FALSE]
-        parts$D <- if (replicates) .null_D_samples(R_mat, C_mat, F_mat, n_perm)
-                   else .null_D_individuals(colSums(R_mat), colSums(C_mat), F_mat, n_perm)
+        parts$A <- if (replicates) .null_A_samples(R_mat, C_mat, F_mat, n_perm)
+                   else .null_A_individuals(colSums(R_mat), colSums(C_mat), F_mat, n_perm)
       }
       p_r <- as.numeric(x$p_ref[[s]]); p_c <- as.numeric(x$p_comp[[s]])
-      parts$C <- .null_C(p_r, p_c, F_mat, n_perm, stratum_size)
+      parts$B <- .null_B(p_r, p_c, F_mat, n_perm, stratum_size)
       if (!is.null(ent) && !is.null(counts)) {
-        parts$E <- if (replicates) .null_D_samples_entities(R_mat, C_mat, F_mat, ent, n_perm)
-                   else .null_D_entities(colSums(R_mat), colSums(C_mat), F_mat, ent, n_perm)
+        parts$E <- if (replicates) .null_A_samples_entities(R_mat, C_mat, F_mat, ent, n_perm)
+                   else .null_A_entities(colSums(R_mat), colSums(C_mat), F_mat, ent, n_perm)
       }
       cbind(Contrast = s, do.call(rbind, parts), stringsAsFactors = FALSE)
     })
@@ -204,9 +206,9 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
 }
 
 # ------------------------------------------------------------------------------
-# Null model D (internal)
+# Null model A (internal)
 # ------------------------------------------------------------------------------
-.null_D_individuals <- function(x_r, x_c, F_mat, n_perm, test = "D_individuals") {
+.null_A_individuals <- function(x_r, x_c, F_mat, n_perm, test = "A_individuals") {
   S <- length(x_r); tot <- x_r + x_c
   lab <- rep.int(seq_len(S), tot); N <- length(lab); n_r <- sum(x_r)
   nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
@@ -217,7 +219,7 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
   .layer_table(.layers(x_r, x_c, F_mat), nul, test)
 }
 
-.null_D_samples <- function(R_mat, C_mat, F_mat, n_perm, test = "D_samples") {
+.null_A_samples <- function(R_mat, C_mat, F_mat, n_perm, test = "A_samples") {
   rel <- function(M) M / rowSums(M)
   A <- rbind(rel(R_mat), rel(C_mat)); k_r <- nrow(R_mat); K <- nrow(A)
   avg <- function(idx) colMeans(A[idx, , drop = FALSE])
@@ -236,7 +238,7 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
 }
 
 # ------------------------------------------------------------------------------
-# Null model C, stratified (internal)
+# Null model B, stratified (internal)
 # ------------------------------------------------------------------------------
 .abundance_strata <- function(p_mean, idx, stratum_size) {
   ord <- idx[order(p_mean[idx], decreasing = TRUE)]
@@ -246,7 +248,7 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
   split(ord, g)
 }
 
-.null_C <- function(p_r, p_c, F_mat, n_perm, stratum_size, test = "C_stratified") {
+.null_B <- function(p_r, p_c, F_mat, n_perm, stratum_size, test = "B_stratified") {
   idx <- which(p_r > 0 | p_c > 0)
   strata <- .abundance_strata((p_r / sum(p_r) + p_c / sum(p_c)) / 2, idx, stratum_size)
   nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
@@ -276,16 +278,16 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
   list(x = as.numeric(x_e[rownames(G)]), G = G)
 }
 
-.null_D_entities <- function(x_r, x_c, F_mat, group, n_perm) {
+.null_A_entities <- function(x_r, x_c, F_mat, group, n_perm) {
   ar <- .aggregate_entities(x_r, F_mat, group); ac <- .aggregate_entities(x_c, F_mat, group)
-  .null_D_individuals(ar$x, ac$x, ar$G, n_perm, test = "D_entities")
+  .null_A_individuals(ar$x, ac$x, ar$G, n_perm, test = "A_entities")
 }
 
-.null_D_samples_entities <- function(R_mat, C_mat, F_mat, group, n_perm) {
+.null_A_samples_entities <- function(R_mat, C_mat, F_mat, group, n_perm) {
   agg <- function(M) t(rowsum(t(M), group))
   G <- rowsum(F_mat, group) / as.vector(table(group))
   Ra <- agg(R_mat)[, rownames(G), drop = FALSE]; Ca <- agg(C_mat)[, rownames(G), drop = FALSE]
-  .null_D_samples(Ra, Ca, G, n_perm, test = "D_entities_samples")
+  .null_A_samples(Ra, Ca, G, n_perm, test = "A_entities_samples")
 }
 
 # ------------------------------------------------------------------------------
@@ -309,7 +311,7 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
              Fraction = d / sum(d), row.names = NULL, stringsAsFactors = FALSE)
 }
 
-.null_D_global <- function(X, F_mat, n_perm) {
+.null_A_global <- function(X, F_mat, n_perm) {
   S <- ncol(X); n_k <- rowSums(X); K <- nrow(X)
   lab <- rep.int(seq_len(S), colSums(X)); site <- rep.int(seq_len(K), n_k)
   nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
@@ -317,10 +319,10 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
     Xp <- matrix(tabulate((site - 1L) * S + sample(lab), K * S), K, S, byrow = TRUE)
     nul[i, ] <- .layers_global(Xp, F_mat)
   }
-  .layer_table(.layers_global(X, F_mat), nul, "D_global")
+  .layer_table(.layers_global(X, F_mat), nul, "A_global")
 }
 
-.null_C_global <- function(X, F_mat, n_perm, stratum_size) {
+.null_B_global <- function(X, F_mat, n_perm, stratum_size) {
   present <- which(colSums(X) > 0)
   strata <- .abundance_strata(colMeans(X / rowSums(X)), present, stratum_size)
   nul <- matrix(NA_real_, n_perm, 3, dimnames = list(NULL, c("pos", "fdis", "fric")))
@@ -329,5 +331,5 @@ asc_null <- function(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = 
     for (gr in strata) if (length(gr) > 1) Fp[gr, ] <- F_mat[gr[sample.int(length(gr))], , drop = FALSE]
     nul[i, ] <- .layers_global(X, Fp)
   }
-  .layer_table(.layers_global(X, F_mat), nul, "C_global_stratified")
+  .layer_table(.layers_global(X, F_mat), nul, "B_global_stratified")
 }

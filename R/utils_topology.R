@@ -174,7 +174,7 @@
 
 #' Keep Raw Counts When Abundances Are Integers
 #'
-#' @description Internal. Null model D needs counts of individuals. Returns
+#' @description Internal. Null model A needs counts of individuals. Returns
 #' the matrix when all values are whole numbers, otherwise \code{NULL}.
 #' @noRd
 .keep_counts <- function(abund) {

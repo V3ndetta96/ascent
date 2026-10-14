@@ -139,7 +139,7 @@ test_that("asc_pairwise returns correct class and handles multiple communities",
 
 
 # ==============================================================================
-# asc_null (0.2.0: null models D and C stratified; see test-v020.R for more)
+# asc_null (0.2.0: null models A and B stratified; see test-v020.R for more)
 # ==============================================================================
 test_that("asc_null appends null_models with correct structure", {
   abund <- rbind(
@@ -156,7 +156,7 @@ test_that("asc_null appends null_models with correct structure", {
   expect_s3_class(res$null_models, "data.frame")
   expect_named(res$null_models, c("Contrast", "Test", "Layer", "Observed", "Null_mean",
                                   "Null_sd", "SES", "P_upper", "P_lower", "P_two"))
-  expect_setequal(unique(res$null_models$Test), c("D_individuals", "C_stratified"))
+  expect_setequal(unique(res$null_models$Test), c("A_individuals", "B_stratified"))
   expect_setequal(unique(res$null_models$Layer), c("Position", "Dispersion", "Volume"))
 })
 

@@ -31,12 +31,12 @@ summary.ascfcd <- function(object, ...) {
   cat("\n")
 
   if (!is.null(object$null_models)) {
-    cat("--- Null Models (D: sampling | C: traits, stratified) ---\n")
+    cat("--- Null Models (A: sampling | B: traits, stratified) ---\n")
     print(.read_null_tests(object$null_models, global = FALSE), row.names = FALSE)
     cat("\n")
     .null_reading_guide(global = FALSE)
   } else {
-    cat("Null models not evaluated. Run asc_null() to test each layer against sampling (D) and traits (C).\n\n")
+    cat("Null models not evaluated. Run asc_null() to test each layer against sampling (A) and traits (B).\n\n")
   }
 
   # TOP 5 DRIVERS (Leverage Preview)
@@ -90,7 +90,7 @@ summary.ascfcd_pw <- function(object, ...) {
               if(all(is.na(fric_shifts))) "NA" else sprintf("%6.4f", mean(fric_shifts, na.rm = TRUE))))
 
   if (!is.null(object$null_models)) {
-    cat("--- Global Test Over All Communities (D: sampling | C: traits, stratified) ---\n")
+    cat("--- Global Test Over All Communities (A: sampling | B: traits, stratified) ---\n")
     print(.read_null_tests(object$null_models, global = TRUE), row.names = FALSE)
     cat("\n")
     if (!is.null(object$site_contribution)) {
@@ -233,20 +233,20 @@ summary.ascfcd_transitions <- function(object, n_sp = 5, ...) {
 # ==============================================================================
 #' @noRd
 .read_null_tests <- function(tab, global = FALSE, alpha = 0.05) {
-  isD <- grepl("^D", tab$Test)
+  isA <- grepl("^A", tab$Test)
   if (global) {
     p_used <- tab$P_upper
-    reading <- ifelse(!isD & !is.na(tab$P_lower) & tab$P_lower <= alpha,
+    reading <- ifelse(!isA & !is.na(tab$P_lower) & tab$P_lower <= alpha,
                       "less variation than expected from traits (compensation)",
                ifelse(is.na(p_used) | p_used > alpha, "no evidence",
-               ifelse(isD, "more variation than sampling", "variation organised by traits")))
+               ifelse(isA, "more variation than sampling", "variation organised by traits")))
   } else {
     pos <- tab$Layer == "Position"
     p_used <- ifelse(pos, tab$P_upper, tab$P_two)
-    reading <- ifelse(pos & !isD & !is.na(tab$P_lower) & tab$P_lower <= alpha,
+    reading <- ifelse(pos & !isA & !is.na(tab$P_lower) & tab$P_lower <= alpha,
                       "smaller than expected from traits (compensation)",
                ifelse(is.na(p_used) | p_used > alpha, "no evidence",
-               ifelse(isD, ifelse(pos, "larger than sampling",
+               ifelse(isA, ifelse(pos, "larger than sampling",
                                   ifelse(tab$SES > 0, "increase beyond sampling", "decrease beyond sampling")),
                       ifelse(pos, "directed by traits",
                              ifelse(tab$SES > 0, "increase linked to traits", "decrease linked to traits")))))
@@ -260,14 +260,14 @@ summary.ascfcd_transitions <- function(object, n_sp = 5, ...) {
 #' @noRd
 .null_reading_guide <- function(global = FALSE) {
   if (global) {
-    cat("P = upper tail. C lower tail (P_lower) <= 0.05: less variation among communities than\n",
+    cat("P = upper tail. B lower tail (P_lower) <= 0.05: less variation among communities than\n",
         "expected from the traits (compensation among communities).\n\n", sep = "")
   } else {
-    cat("Position: P = upper tail (C lower tail = compensation). Dispersion, volume: P = two-tailed.\n",
-        "Guide: D no -> no evidence of change beyond sampling | D yes + C upper -> directed by traits |\n",
-        "D yes + C no -> real change without detectable trait structure | many within-entity shifts\n",
+    cat("Position: P = upper tail (B lower tail = compensation). Dispersion, volume: P = two-tailed.\n",
+        "Guide: A no -> no evidence of change beyond sampling | A yes + B upper -> directed by traits |\n",
+        "A yes + B no -> real change without detectable trait structure | many within-entity shifts\n",
         "(asc_transitions) with D_entities no -> replacement among similar species.\n",
-        "C is slightly liberal for dispersion and for individuals captured in groups: treat P close to 0.05 with caution.\n\n",
+        "B is slightly liberal for dispersion and for individuals captured in groups: treat P close to 0.05 with caution.\n\n",
         sep = "")
   }
   invisible(NULL)

@@ -36,19 +36,19 @@ What does each layer measure?
 
 ### Two Complementary Null Models
 Each layer is tested against two null models that ask different questions:
-* **D (sampling):** individuals — or whole samples, when both states have replicates — are reassigned at random between the states. *Is the change larger than expected from sampling alone?*
-* **C stratified (traits):** trait positions are shuffled among the species of the contrast that have similar abundances (groups of `stratum_size`, default 5). *Does the change depend on which traits the species have?* For position, the lower tail flags compensation (less change than expected from the traits).
+* **A (sampling):** individuals — or whole samples, when both states have replicates — are reassigned at random between the states. *Is the change larger than expected from sampling alone?*
+* **B stratified (traits):** trait positions are shuffled among the species of the contrast that have similar abundances (groups of `stratum_size`, default 5). *Does the change depend on which traits the species have?* For position, the lower tail flags compensation (less change than expected from the traits).
 
-With functional entities (`asc_entities()`), D is also run on abundances summed by entity, and `asc_transitions()` splits the shift into a part between entities and a part within them: this is the recommended way to detect replacement among functionally similar species. For many communities (`asc_pairwise()`), `asc_null()` runs a single global test per layer instead of one p-value per pair.
+With functional entities (`asc_entities()`), A is also run on abundances summed by entity, and `asc_transitions()` splits the shift into a part between entities and a part within them: this is the recommended way to detect replacement among functionally similar species. For many communities (`asc_pairwise()`), `asc_null()` runs a single global test per layer instead of one p-value per pair.
 
 Quick reading guide:
 
-| D | C | Reading |
+| A | B | Reading |
 |---|---|---|
 | no | — | no evidence of change beyond sampling |
 | yes | upper tail | real change, directed by traits |
 | yes | no | real change without detectable trait structure |
-| yes | lower tail | less change than expected from traits (compensation; C has little power here: check entities) |
+| yes | lower tail | less change than expected from traits (compensation; B has little power here: check entities) |
 
 ### Species-level Functional Leverage
 
@@ -107,7 +107,7 @@ res <- asc_paired(
   ref_time = "Reference", dist_method = "gower"
 )
 
-# 3. Evaluate the null models (D: sampling; C: traits)
+# 3. Evaluate the null models (A: sampling; B: traits)
 res <- asc_null(res, n_perm = 999, seed = 123)
 
 # 4. View Automated Ecological Diagnostic
@@ -129,7 +129,7 @@ plot(res, contrast = "Site1", type = "both", n_sp = 5)
 | `asc_baseline()` | Absolute baseline functional topology (CWM, FDis, FRic) for isolated communities |
 | `asc_paired()` | Temporal or paired experimental contrasts |
 | `asc_pairwise()` | Bidirectional spatial divergence across all community pairs |
-| `asc_null()` | Null models D (sampling) and C stratified (traits); global test for `asc_pairwise()`; optional entities |
+| `asc_null()` | Null models A (sampling) and B stratified (traits); global test for `asc_pairwise()`; optional entities |
 | `asc_transitions()` | Species leverage, partition among shared/gained/lost species, split between/within entities |
 | `asc_entities()` | Functional entities; k chosen by silhouette (Mojena and gap reported) |
 | `assess_functional_space()` | Diagnostic tool to evaluate PCoA quality and dimensionality |
@@ -159,7 +159,7 @@ FRic is computed as the volume of the convex hull in the retained PCoA space. Ke
 
 ### Null Model Scope
 
-`asc_null()` evaluates each contrast (each site in `asc_paired()`) separately. D needs counts of individuals (whole numbers); with proportions only C is run. C shuffles traits only among the species present in the contrast. C is slightly liberal for dispersion (about 6.5 % false positives instead of 5 %) and when individuals are captured in groups (about 7 %): treat p-values close to 0.05 with caution.
+`asc_null()` evaluates each contrast (each site in `asc_paired()`) separately. A needs counts of individuals (whole numbers); with proportions only B is run. B shuffles traits only among the species present in the contrast. B is slightly liberal for dispersion (about 6.5 % false positives instead of 5 %) and when individuals are captured in groups (about 7 %): treat p-values close to 0.05 with caution.
 
 ### Functional Leverage: Additive Property
 

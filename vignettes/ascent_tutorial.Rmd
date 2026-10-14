@@ -34,19 +34,19 @@ The `ascent` package implements the **ASC-CFD** (Assemblage Shift Characterizati
 
 Each layer is tested against two null models that ask different questions:
 
-* **D (sampling)**: individuals (or whole surveys, when both states have replicates) are reassigned at random between the two states. *Is the change larger than expected from sampling alone?*
-* **C stratified (traits)**: trait positions are shuffled among species of similar abundance. *Does the change depend on which traits the species have?*
+* **A (sampling)**: individuals (or whole surveys, when both states have replicates) are reassigned at random between the two states. *Is the change larger than expected from sampling alone?*
+* **B stratified (traits)**: trait positions are shuffled among species of similar abundance. *Does the change depend on which traits the species have?*
 
-**Table 2**. Reading D and C together.
+**Table 2**. Reading A and B together.
 
-| D   | C          | Reading                                                        |
+| A   | B          | Reading                                                        |
 | --- | ---------- | -------------------------------------------------------------- |
 | no  | —          | no evidence of change beyond sampling                          |
 | yes | upper tail | real change, directed by traits                                |
 | yes | no         | real change without detectable trait structure                 |
 | yes | lower tail | less change than expected from traits (compensation)           |
 
-C has little power to detect compensation; functional entities (Part V) are the recommended tool for that.
+B has little power to detect compensation; functional entities (Part V) are the recommended tool for that.
 
 ### The simulated data
 
@@ -64,7 +64,7 @@ head(traits)
 table(samples$site, samples$time)
 ```
 
-Abundances must be **counts of individuals** (whole numbers): null model D needs them. Species are matched to traits by name, so the column order does not matter.
+Abundances must be **counts of individuals** (whole numbers): null model A needs them. Species are matched to traits by name, so the column order does not matter.
 
 ---
 
@@ -80,7 +80,7 @@ If the quality is below 0.8, the package warns: use `correction = "sqrt"` (Gower
 
 ## Part III - Paired contrasts
 
-`asc_paired()` compares a reference state with a later state at each site. Here each site is surveyed five times in each state, so the surveys act as replicates and null model D permutes whole surveys between states (accounting for variation between surveys).
+`asc_paired()` compares a reference state with a later state at each site. Here each site is surveyed five times in each state, so the surveys act as replicates and null model A permutes whole surveys between states (accounting for variation between surveys).
 
 ```{r paired}
 res <- asc_paired(traits, counts,
@@ -90,14 +90,14 @@ res <- asc_null(res, n_perm = 199, seed = 1)
 summary(res)
 ```
 
-*`n_perm = 199` keeps the vignette fast; use 999 for research. D by samples can only produce as many distinct results as there are ways of splitting the surveys between the two states: with 5 surveys per state there are `choose(10, 5) = 252`; with 4 there would be only 70 (all of them are enumerated when they are fewer than `n_perm`), and because swapping the two groups gives the same distance, the smallest possible P for position would be 2/70 ≈ 0.03. With few replicates, D has a floor on its p-values.*
+*`n_perm = 199` keeps the vignette fast; use 999 for research. A by samples can only produce as many distinct results as there are ways of splitting the surveys between the two states: with 5 surveys per state there are `choose(10, 5) = 252`; with 4 there would be only 70 (all of them are enumerated when they are fewer than `n_perm`), and because swapping the two groups gives the same distance, the smallest possible P for position would be 2/70 ≈ 0.03. With few replicates, A has a floor on its p-values.*
 
 ```{r paired_table, echo = FALSE}
 nm <- res$null_models
 pos <- nm[nm$Layer == "Position", c("Contrast", "Test", "SES", "P_upper", "P_lower")]
 ```
 
-**Reading.** At `Logged`, D gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^D", pos$Test)], 2)` for the centroid shift and C gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^C", pos$Test)], 2)`. At `Control`, where nothing changed in the simulation, D gives P = `r signif(pos$P_upper[pos$Contrast == "Control" & grepl("^D", pos$Test)], 2)`: `r if (pos$P_upper[pos$Contrast == "Control" & grepl("^D", pos$Test)] > 0.05) "no evidence of change beyond sampling, as expected" else "a false alarm; under no change about one site in twenty gives P < 0.05 by chance"`. Read C only where D detects a change: it tells whether the change is organised by the species' traits (upper tail) or smaller than expected from them (lower tail).
+**Reading.** At `Logged`, A gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^A", pos$Test)], 2)` for the centroid shift and B gives P = `r signif(pos$P_upper[pos$Contrast == "Logged" & grepl("^B", pos$Test)], 2)`. At `Control`, where nothing changed in the simulation, A gives P = `r signif(pos$P_upper[pos$Contrast == "Control" & grepl("^A", pos$Test)], 2)`: `r if (pos$P_upper[pos$Contrast == "Control" & grepl("^A", pos$Test)] > 0.05) "no evidence of change beyond sampling, as expected" else "a false alarm; under no change about one site in twenty gives P < 0.05 by chance"`. Read B only where A detects a change: it tells whether the change is organised by the species' traits (upper tail) or smaller than expected from them (lower tail).
 
 At `Logged`, the volume shrank more than expected from sampling: some species at the edge of the functional space disappeared. At `Control`, the Volume rows show `NA`: the convex hull (set by the extreme species) did not change, so ΔFRic is 0 in the data and in every permutation. FRic only responds when species at the edges of the functional space appear or disappear.
 
@@ -129,7 +129,7 @@ plot(ent)
 
 If `k` is not given, the number of entities with the highest mean silhouette is used. Mean silhouette below 0.25 means no clear groups; a gap statistic of 1 means the entities divide a continuum (still useful, but check that conclusions hold for neighbouring values of `k`).
 
-Entities are used in the null models (D on counts summed by entity) and in the transitions (split between and within entities):
+Entities are used in the null models (A on counts summed by entity) and in the transitions (split between and within entities):
 
 ```{r entities_use}
 res_e <- asc_null(res, n_perm = 199, seed = 1, entities = ent)
@@ -137,7 +137,7 @@ res_e$null_models[res_e$null_models$Layer == "Position", c("Contrast", "Test", "
 asc_transitions(res, entities = ent)$Logged$entities
 ```
 
-**Reading.** If D is significant for species but not for entities, and most of the shift is *within* entities, species were replaced by functionally similar ones. Here `r wf <- asc_transitions(res, entities = ent)$Logged$entities[["Within_fraction"]]; round(100 * (1 - wf))` % of the shift at `Logged` occurs *between* entities: `r if (wf < 0.5) "the change reorganised the functional groups" else "most of the change is replacement among similar species"`.
+**Reading.** If A is significant for species but not for entities, and most of the shift is *within* entities, species were replaced by functionally similar ones. Here `r wf <- asc_transitions(res, entities = ent)$Logged$entities[["Within_fraction"]]; round(100 * (1 - wf))` % of the shift at `Logged` occurs *between* entities: `r if (wf < 0.5) "the change reorganised the functional groups" else "most of the change is replacement among similar species"`.
 
 ---
 
@@ -152,7 +152,7 @@ summary(pw)
 plot(pw, contrast = "Primary_vs_Farmland", type = "both", n_sp = 5)
 ```
 
-For the global test, P is the upper tail (more variation among communities than expected). For C, the lower tail means *less* variation than expected from the traits (compensation among communities).
+For the global test, P is the upper tail (more variation among communities than expected). For B, the lower tail means *less* variation than expected from the traits (compensation among communities).
 
 ---
 
@@ -171,7 +171,7 @@ summary(asc_baseline(traits, birds_sim$landscape))
 | Quality of the functional space    | `assess_functional_space()` |
 | Paired (temporal) contrasts        | `asc_paired()`              |
 | All pairs of communities           | `asc_pairwise()`            |
-| Null models D and C, global test   | `asc_null()`                |
+| Null models A and B, global test   | `asc_null()`                |
 | Species leverage and partition     | `asc_transitions()`         |
 | Functional entities                | `asc_entities()`            |
 | Absolute metrics per community     | `asc_baseline()`            |
@@ -182,12 +182,12 @@ summary(asc_baseline(traits, birds_sim$landscape))
 
 ### Choosing `stratum_size`
 
-Null model C shuffles traits among groups of `stratum_size` species of similar abundance (default 5). In the validation, groups of 5 and of 10 species behaved almost identically, whereas shuffling among all species of the contrast (`stratum_size = Inf`) gave up to 12 % false positives for FRic; it is not recommended. As a rule of thumb (not evaluated by simulation), use 3 when samples have fewer than 10 species and 5 to 10 when they have more than 60.
+Null model B shuffles traits among groups of `stratum_size` species of similar abundance (default 5). In the validation, groups of 5 and of 10 species behaved almost identically, whereas shuffling among all species of the contrast (`stratum_size = Inf`) gave up to 12 % false positives for FRic; it is not recommended. As a rule of thumb (not evaluated by simulation), use 3 when samples have fewer than 10 species and 5 to 10 when they have more than 60.
 
 ### Known limits of the null models
 
-* C is slightly liberal for dispersion (about 6.5 % false positives instead of 5 %) and when individuals are captured in groups (about 7 %): treat p-values close to 0.05 with caution.
-* Without replicates, D reassigns individuals. If individuals are captured in groups (flocks, traps), this underestimates sampling variation and D becomes liberal: use replicate surveys whenever possible.
+* B is slightly liberal for dispersion (about 6.5 % false positives instead of 5 %) and when individuals are captured in groups (about 7 %): treat p-values close to 0.05 with caution.
+* Without replicates, A reassigns individuals. If individuals are captured in groups (flocks, traps), this underestimates sampling variation and A becomes liberal: use replicate surveys whenever possible.
 * Many tests at once: consider adjusting p-values within each family of tests, e.g. `p.adjust(p, method = "BH")`.
 
 ### Interpreting FRic
