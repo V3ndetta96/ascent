@@ -1,6 +1,6 @@
 Package: ascent
 Title: Multi-Layer Decomposition of Functional Community Restructuring
-Version: 0.2.0
+Version: 0.5.0
 Authors@R: c(
     person("Rogelio R.", "Muñoz-Li", email = "munozrogelio16@gmail.com", role = c("aut", "cre")),
     person("Flavia", "Alvarez-Denis", role = "aut")

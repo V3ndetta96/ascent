@@ -1,4 +1,8 @@
-# ascent 0.2.0
+# ascent 0.5.0
+
+* This release follows 0.1.1 on CRAN. Versions 0.2.0 to 0.4.0 were never on
+  CRAN: they were early development snapshots archived on Zenodo, so this
+  release is numbered 0.5.0 to avoid clashing with them.
 
 ## Breaking changes
 
@@ -14,8 +18,8 @@
     whether the change depends on which traits the species have. Reported
     with both tails for position: the lower tail flags compensation.
   * A0 and B0 were removed after that simulation study and C0 was replaced
-    by B stratified; there is no option to run the 0.1.x models in 0.2.0.
-  * **The letters now mean something different**: in 0.2.0, A is the
+    by B stratified; there is no option to run the 0.1.x models in 0.5.0.
+  * **The letters now mean something different**: in 0.5.0, A is the
     sampling null model and B the stratified trait null model. The 0.1.x
     models are written A0, B0 and C0 to avoid any confusion.
 * New output of `asc_null()`: `null_models` has columns `Contrast`, `Test`,
@@ -90,7 +94,7 @@
 * PCoA quality metric ($Q = \sum\lambda^+ / \sum|\lambda|$) with automatic warning when $Q < 0.80$.
 
 ### Null Models
-(Labelled A, B and C in 0.1.x; written A0, B0 and C0 since 0.2.0, where A and B
+(Labelled A, B and C in 0.1.x; written A0, B0 and C0 since 0.5.0, where A and B
 name the new null models.)
 * Model A0 (Structural): Curveball algorithm preserving richness and prevalence.
 * Model B0 (Quantitative): SAD reshuffle with fixed incidence. FRic reported as NA (hull invariant).

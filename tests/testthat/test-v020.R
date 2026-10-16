@@ -1,5 +1,5 @@
 # ==============================================================================
-# test-v020.R — Tests for the 0.2.0 features
+# test-v020.R — Tests for the 0.5.0 features (file name kept from development)
 # ==============================================================================
 # Null models A / B stratified / entities, global test, seed handling,
 # matching of species by name, transitions (midpoint, partition, entities),

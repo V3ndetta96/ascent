@@ -1,6 +1,7 @@
 ## Submission
 
-This is an update of 'ascent' from 0.1.1 to 0.2.0. The null models in
+This is an update of 'ascent' from 0.1.1 to 0.5.0 (versions 0.2.0 to 0.4.0
+were development snapshots archived on Zenodo, never released on CRAN). The null models in
 `asc_null()` were rewritten after a simulation study (see NEWS.md), so the
 update has breaking changes. 'ascent' has no reverse dependencies on CRAN.
 

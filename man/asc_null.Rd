@@ -43,7 +43,7 @@ contrast (reference vs comparison);
 }
 The letters differ from version 0.1.x: A is now the sampling null model and
 B the stratified trait null model. The 0.1.x models (Curveball, SAD
-reshuffle and trait shuffle), written A0, B0 and C0 since 0.2.0, were removed.
+reshuffle and trait shuffle), written A0, B0 and C0 since 0.5.0, were removed.
 }
 \section{Null model A (sampling)}{
 

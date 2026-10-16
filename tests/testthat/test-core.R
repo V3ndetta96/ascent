@@ -139,7 +139,7 @@ test_that("asc_pairwise returns correct class and handles multiple communities",
 
 
 # ==============================================================================
-# asc_null (0.2.0: null models A and B stratified; see test-v020.R for more)
+# asc_null (0.5.0: null models A and B stratified; see test-v020.R for more)
 # ==============================================================================
 test_that("asc_null appends null_models with correct structure", {
   abund <- rbind(
