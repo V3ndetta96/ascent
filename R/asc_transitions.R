@@ -48,27 +48,20 @@
 #'   \code{NULL}), \code{shift} and \code{ref}.
 #'
 #' @examples
-#' traits <- data.frame(
-#'   Mass = c(15, 30, 60, 150, 400),
-#'   Beak = c(10, 15, 28,  45,  85)
-#' )
-#' rownames(traits) <- paste0("Sp", 1:5)
+#' res <- asc_paired(birds_sim$traits, birds_sim$counts,
+#'                   sites = birds_sim$samples$site,
+#'                   time = birds_sim$samples$time, ref_time = "Before")
+#' tr <- asc_transitions(res)
 #'
-#' abund <- rbind(
-#'   Ref = c(0, 10, 25, 20, 5),
-#'   Imp = c(30, 15,  5,  0, 0)
-#' )
-#' colnames(abund) <- rownames(traits)
+#' # Species that moved the centroid at "Logged": positive leverage pushes it in
+#' # the direction of the change, negative leverage resists it
+#' head(tr$Logged$species_leverage)
 #'
-#' res <- asc_paired(
-#'   traits, abund,
-#'   sites = c("S1", "S1"),
-#'   time = c("R", "I"), ref_time = "R",
-#'   dist_method = "euclidean"
-#' )
-#' drivers <- asc_transitions(res)
-#' drivers$S1$species_leverage
-#' drivers$S1$partition
+#' # Leverages add up exactly to the shift
+#' c(sum = sum(tr$Logged$species_leverage$Leverage), shift = tr$Logged$shift)
+#'
+#' # Share of the shift due to species shared, gained or lost
+#' tr$Logged$partition
 #'
 #' @export
 asc_transitions <- function(x, ref = c("midpoint", "reference", "comparison"), entities = NULL, ...) {

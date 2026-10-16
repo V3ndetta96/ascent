@@ -42,7 +42,8 @@ contrast (reference vs comparison);
 \strong{global test} over all communities at once (no p-value per pair).
 }
 The letters differ from version 0.1.x: A is now the sampling null model and
-B the stratified trait null model (the 0.1.x models A, B and C were removed).
+B the stratified trait null model. The 0.1.x models (Curveball, SAD
+reshuffle and trait shuffle), written A0, B0 and C0 since 0.2.0, were removed.
 }
 \section{Null model A (sampling)}{
 
@@ -96,23 +97,24 @@ returned as a descriptive contribution.
 
 \examples{
 \donttest{
-traits <- data.frame(
-  Mass = c(15, 30, 60, 150, 400, 20, 45, 90),
-  Beak = c(10, 15, 28,  45,  85, 12, 20, 35)
-)
-rownames(traits) <- paste0("Sp", 1:8)
+# Paired contrasts (see ?birds_sim): five surveys per state at each site
+res <- asc_paired(birds_sim$traits, birds_sim$counts,
+                  sites = birds_sim$samples$site,
+                  time = birds_sim$samples$time, ref_time = "Before")
+res <- asc_null(res, n_perm = 99, seed = 1)
 
-abund <- rbind(
-  Reference = c( 0, 10, 25, 20,  5, 8, 12, 3),
-  Impacted  = c(30, 15,  5,  0,  0, 20, 4, 1)
-)
-colnames(abund) <- rownames(traits)
+# The Reading column interprets each test. At "Logged", A (sampling) and
+# B (traits) detect the shift in position: the change is real and directed
+# by the species' traits. At "Control" there is no evidence of change.
+summary(res)
 
-res <- asc_paired(traits, abund, sites = c("S1", "S1"),
-                  time = c("Reference", "Impacted"), ref_time = "Reference",
-                  dist_method = "euclidean")
-res <- asc_null(res, n_perm = 99, seed = 42)
-res$null_models
+# The full table (one row per contrast, test and layer)
+res$null_models[res$null_models$Layer == "Position", ]
+
+# Many communities: one global test per layer instead of one p per pair
+pw <- asc_pairwise(birds_sim$traits, birds_sim$landscape)
+pw <- asc_null(pw, n_perm = 99, seed = 1)
+summary(pw)
 }
 
 }

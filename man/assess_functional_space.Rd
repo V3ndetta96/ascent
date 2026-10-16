@@ -67,14 +67,14 @@ than 20\\% of the total variation. In such cases, consider:
 }
 }
 \examples{
-traits <- data.frame(
-  Mass = c(15, 30, 60, 150, 400),
-  Beak = c(10, 15, 28,  45,  85),
-  Diet = factor(c(0, 1, 1, 1, 0))
-)
-rownames(traits) <- paste0("Sp", 1:5)
+# Check the functional space before any analysis
+q <- assess_functional_space(birds_sim$traits)
 
-diag <- assess_functional_space(traits)
-diag
+# Quality >= 0.8 is adequate. FRic can only be computed in samples with more
+# species than retained axes.
+q
+
+# With quality < 0.8, compare with the Gower (1971) square-root correction
+assess_functional_space(birds_sim$traits, correction = "sqrt")
 
 }

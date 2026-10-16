@@ -2,9 +2,10 @@
 
 ## Breaking changes
 
-* `asc_null()` has been rewritten. The triad of null models of 0.1.x (A:
-  Curveball, B: SAD reshuffle, C: trait shuffle) is replaced by two null
-  models, chosen after a simulation study of their error rates and power:
+* `asc_null()` has been rewritten. The triad of null models of 0.1.x
+  (A0: Curveball, B0: SAD reshuffle, C0: trait shuffle; they were called A, B
+  and C in 0.1.x) is replaced by two null models, chosen after a simulation
+  study of their error rates and power:
   * **A (sampling)**: individuals (or, when both states have replicates,
     whole samples) are reassigned at random between the two states. Asks
     whether the change is larger than expected from sampling alone.
@@ -12,11 +13,11 @@
     similar abundance (groups of `stratum_size` species, default 5). Asks
     whether the change depends on which traits the species have. Reported
     with both tails for position: the lower tail flags compensation.
-  * Models A and B of 0.1.x were removed after that simulation study; there
-    is no option to run them in 0.2.0.
+  * A0 and B0 were removed after that simulation study and C0 was replaced
+    by B stratified; there is no option to run the 0.1.x models in 0.2.0.
   * **The letters now mean something different**: in 0.2.0, A is the
-    sampling null model and B the stratified trait null model. They are not
-    the A (Curveball) and B (SAD reshuffle) models of 0.1.x.
+    sampling null model and B the stratified trait null model. The 0.1.x
+    models are written A0, B0 and C0 to avoid any confusion.
 * New output of `asc_null()`: `null_models` has columns `Contrast`, `Test`,
   `Layer`, `Observed`, `Null_mean`, `Null_sd`, `SES`, `P_upper`, `P_lower` and
   `P_two` (p-values are no longer rounded; they are `(b + 1) / (n + 1)`).
@@ -78,7 +79,7 @@
 * `asc_paired()`: Temporal/paired functional restructuring (Layer 1-3).
 * `asc_pairwise()`: Bidirectional spatial functional divergence across all community pairs.
 * `asc_baseline()`: Absolute functional topology (CWM, FDis, FRic) for isolated communities.
-* `asc_null()`: Hierarchical triad of null models (Structural/Curveball, Quantitative/SAD, Identity/Trait Shuffle).
+* `asc_null()`: Hierarchical triad of null models A0, B0 and C0 (Structural/Curveball, Quantitative/SAD, Identity/Trait Shuffle).
 * `asc_transitions()`: Species-level Functional Leverage decomposition.
 * `asc_entities()`: Species clustering into discrete functional entities.
 * `assess_functional_space()`: Diagnostic tool for evaluating PCoA quality before analysis.
@@ -89,9 +90,11 @@
 * PCoA quality metric ($Q = \sum\lambda^+ / \sum|\lambda|$) with automatic warning when $Q < 0.80$.
 
 ### Null Models
-* Model A (Structural): Curveball algorithm preserving richness and prevalence.
-* Model B (Quantitative): SAD reshuffle with fixed incidence. FRic reported as NA (hull invariant).
-* Model C (Identity): Trait shuffle breaking species-trait association.
+(Labelled A, B and C in 0.1.x; written A0, B0 and C0 since 0.2.0, where A and B
+name the new null models.)
+* Model A0 (Structural): Curveball algorithm preserving richness and prevalence.
+* Model B0 (Quantitative): SAD reshuffle with fixed incidence. FRic reported as NA (hull invariant).
+* Model C0 (Identity): Trait shuffle breaking species-trait association.
 
 ### Validation
 * 28 `testthat` unit tests covering class structure, edge cases, orthogonal scenarios, null model isolation, and leverage additivity.

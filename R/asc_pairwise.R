@@ -31,20 +31,18 @@
 #' @return An S3 object of class \code{ascfcd_pw}.
 #'
 #' @examples
-#' traits <- data.frame(
-#'   Mass = c(15, 30, 60, 150, 400),
-#'   Beak = c(10, 15, 28,  45,  85)
-#' )
-#' rownames(traits) <- paste0("Sp", 1:5)
+#' # Five communities along a gradient from primary forest to farmland
+#' pw <- asc_pairwise(birds_sim$traits, birds_sim$landscape)
 #'
-#' abund <- rbind(
-#'   Forest  = c(0,  5, 25, 20, 10),
-#'   Field   = c(30, 20, 10,  0,  0),
-#'   Wetland = c(5, 10, 15, 15,  5)
-#' )
+#' # One row per pair of communities; rDelta_C_pct is the centroid shift
+#' # between the two (% of the functional space)
+#' summary(pw)
 #'
-#' res_pw <- asc_pairwise(traits, abund, dist_method = "euclidean")
-#' summary(res_pw)
+#' # The three most different pairs
+#' pr <- pw$pairwise_results
+#' head(pr[order(-pr$rDelta_C_pct), c("Community_A", "Community_B", "rDelta_C_pct")], 3)
+#'
+#' # To test whether the communities differ, see the global test in ?asc_null
 #'
 #' @export
 asc_pairwise <- function(traits, abund, dist_method = "gower",

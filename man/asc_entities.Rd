@@ -83,15 +83,20 @@ of a directed change as "within entities". With discrete traits,
 same trait combination); this use has not been evaluated by simulation.
 }
 \examples{
-traits <- data.frame(
-  Mass = c(15, 30, 60, 150, 400, 20, 45, 90),
-  Beak = c(10, 15, 28,  45,  85, 12, 20, 35),
-  Diet = factor(c(0, 1, 1, 1, 0, 0, 1, 0))
-)
-rownames(traits) <- paste0("Sp", 1:8)
+\donttest{
+# Group the 24 species of birds_sim by their traits
+ent <- asc_entities(birds_sim$traits, k_max = 10, B = 50, seed = 1)
 
-ent <- asc_entities(traits, k_max = 5, B = 20, seed = 1)
+# Suggested number of entities (silhouette, Mojena, gap) and their sizes
 summary(ent)
+
+# Is the change at "Logged" a reorganisation of the functional groups
+# (shift between entities) or a replacement among similar species (within)?
+res <- asc_paired(birds_sim$traits, birds_sim$counts,
+                  sites = birds_sim$samples$site,
+                  time = birds_sim$samples$time, ref_time = "Before")
+asc_transitions(res, entities = ent)$Logged$entities
+}
 
 }
 \references{

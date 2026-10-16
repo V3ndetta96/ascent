@@ -42,15 +42,7 @@ summary.ascfcd <- function(object, ...) {
   # TOP 5 DRIVERS (Leverage Preview)
   cat("--- Top Functional Drivers (Leverage, midpoint reference) ---\n")
   trans <- asc_transitions(object)
-  df_drivers <- data.frame(Contrast = character(), Top_5_Drivers = character(), stringsAsFactors = FALSE)
-
-  for(s in names(trans)) {
-    top5 <- utils::head(trans[[s]]$species_leverage, 5)
-    drivers_str <- paste(sprintf("%s (%+.2f)", top5$Species, top5$Leverage), collapse = ", ")
-    df_drivers <- rbind(df_drivers, data.frame(Contrast = s, Top_5_Drivers = drivers_str))
-  }
-  print(df_drivers, row.names = FALSE)
-  cat("\n")
+  .print_drivers(trans, names(trans))
 
   invisible(df_dist)
 }
@@ -106,15 +98,8 @@ summary.ascfcd_pw <- function(object, ...) {
   # TOP 5 DRIVERS ESPACIALES (Leverage Preview)
   cat("--- Top Functional Drivers (Leverage, midpoint reference - Head) ---\n")
   trans <- asc_transitions(object)
-  df_drivers <- data.frame(Contrast = character(), Top_5_Drivers = character(), stringsAsFactors = FALSE)
-
-  for(s in names(trans)) {
-    top5 <- utils::head(trans[[s]]$species_leverage, 5)
-    drivers_str <- paste(sprintf("%s (%+.2f)", top5$Species, top5$Leverage), collapse = ", ")
-    df_drivers <- rbind(df_drivers, data.frame(Contrast = s, Top_5_Drivers = drivers_str))
-  }
-  print(utils::head(df_drivers, 5), row.names = FALSE)
-  cat("\n")
+  .print_drivers(trans, utils::head(names(trans), 5))
+  if (length(trans) > 5) cat(sprintf("(first 5 of %d pairs; see asc_transitions())\n\n", length(trans)))
 
   invisible(object$pairwise_results)
 }
@@ -266,9 +251,24 @@ summary.ascfcd_transitions <- function(object, n_sp = 5, ...) {
     cat("Position: P = upper tail (B lower tail = compensation). Dispersion, volume: P = two-tailed.\n",
         "Guide: A no -> no evidence of change beyond sampling | A yes + B upper -> directed by traits |\n",
         "A yes + B no -> real change without detectable trait structure | many within-entity shifts\n",
-        "(asc_transitions) with D_entities no -> replacement among similar species.\n",
+        "(asc_transitions) with A_entities no -> replacement among similar species.\n",
         "B is slightly liberal for dispersion and for individuals captured in groups: treat P close to 0.05 with caution.\n\n",
         sep = "")
   }
+  invisible(NULL)
+}
+
+# Up to five species with the largest leverage per contrast; leverages that
+# round to zero are not shown (internal)
+#' @noRd
+.print_drivers <- function(trans, contrasts) {
+  for (s in contrasts) {
+    lev <- trans[[s]]$species_leverage
+    lev <- utils::head(lev[round(lev$Leverage, 2) != 0, , drop = FALSE], 5)
+    txt <- if (nrow(lev)) paste(sprintf("%s (%+.2f)", lev$Species, lev$Leverage), collapse = ", ")
+           else "no species with leverage >= 0.005"
+    cat(sprintf("  %s: %s\n", s, txt))
+  }
+  cat("\n")
   invisible(NULL)
 }

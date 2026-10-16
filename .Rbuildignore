@@ -10,3 +10,5 @@
 ^Meta$
 ^data-raw$
 ^ASCFCD_documento_tecnico\.html$
+^cran-comments\.md$
+^CRAN-SUBMISSION$

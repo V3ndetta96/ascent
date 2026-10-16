@@ -73,25 +73,21 @@ replicates as a single pooled community. Intra-state variability is not
 propagated to downstream metrics.
 }
 \examples{
-# Simulate deforestation impact on a bird community
-traits <- data.frame(
-  Mass  = c(15, 30, 60, 150, 400),
-  Beak  = c(10, 15, 28,  45,  85),
-  Diet  = factor(c(0, 1, 1, 1, 0))
-)
-rownames(traits) <- paste0("Sp", 1:5)
+# birds_sim: two sites surveyed 5 times before and 5 times after an event.
+# At "Logged" the bird community changes; at "Control" nothing changes.
+res <- asc_paired(birds_sim$traits, birds_sim$counts,
+                  sites = birds_sim$samples$site,
+                  time = birds_sim$samples$time, ref_time = "Before")
 
-abund <- rbind(
-  Reference = c(0, 10, 25, 20, 5),
-  Impacted  = c(30, 15,  5,  0, 0)
-)
-
-res <- asc_paired(
-  traits, abund,
-  sites = c("Site1", "Site1"),
-  time = c("Reference", "Impacted"),
-  ref_time = "Reference"
-)
+# Layer1_rDeltaC is the centroid shift (\% of the functional space): it is
+# large at "Logged" and small at "Control". The last section ("Top Functional
+# Drivers") lists the species that moved the centroid most (see ?asc_transitions).
 summary(res)
+
+\donttest{
+# Is each shift larger than sampling noise (A) and organised by traits (B)?
+res <- asc_null(res, n_perm = 99, seed = 1)
+summary(res)
+}
 
 }

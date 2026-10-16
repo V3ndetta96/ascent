@@ -73,7 +73,13 @@ ascent instead decomposes restructuring into three distinct mechanisms:
 
 ## 🚀 Installation
 
-You can install the development version of `ascent` from GitHub with:
+Install the released version from CRAN:
+
+```r
+install.packages("ascent")
+```
+
+Or the development version from GitHub:
 
 ```r
 # install.packages("devtools")
