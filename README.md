@@ -1,6 +1,6 @@
 # ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20388186.svg)](https://doi.org/10.5281/zenodo.20388186)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20388185.svg)](https://doi.org/10.5281/zenodo.20388185)
 
 The **`ascent`** package implements the **ASC-CFD** (Assemblage Shift Characterization — Community Functional Dynamics) framework.
 
@@ -183,4 +183,6 @@ This property ensures that the sum of all individual species contributions exact
 
 While the official manuscript is in preparation, if you use `ascent` in your research, please cite the package directly:
 
-Muñoz-Li, R. R. & F. Alvarez-Denis (2026). ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components under hierarchical null models. https://github.com/V3ndetta96/ascent
+Muñoz-Li, R. R. & F. Alvarez-Denis (2026). ascent: Multi-Layer Decomposition of Functional Community Restructuring. R package. https://doi.org/10.5281/zenodo.20388185
+
+The entry for the installed version is given by `citation("ascent")`.

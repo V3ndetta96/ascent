@@ -8,5 +8,9 @@ update has breaking changes. 'ascent' has no reverse dependencies on CRAN.
 
 0 errors | 0 warnings | 0 notes
 
-* Local: Windows, R (version to be filled in), `R CMD check --as-cran`.
-* win-builder: R-devel (to be filled in).
+* win-builder, R-devel (2026-10-14 r90673 ucrt), Windows Server 2022:
+  Status OK.
+* Local, R 4.5.3, Windows 11, `R CMD check --as-cran`: 0 errors,
+  0 warnings, 1 note ("Files 'README.md' or 'NEWS.md' cannot be checked
+  without 'pandoc' being installed"), which comes from the local setup only
+  and does not appear on win-builder.

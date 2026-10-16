@@ -7,5 +7,6 @@ bibentry(
   ),
   year     = "2026",
   url      = "https://github.com/V3ndetta96/ascent",
+  doi      = "10.5281/zenodo.20388185",
   note     = paste("R package version", meta$Version)
 )
