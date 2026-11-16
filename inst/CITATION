@@ -1,6 +1,6 @@
 bibentry(
   bibtype  = "Manual",
-  title    = "ascent: Multi-Layer Decomposition of Functional Community Restructuring",
+  title    = "ascent: Multi-Layer Characterization of Functional Community Restructuring",
   author   = c(
     person("Rogelio R.", "Muñoz-Li"),
     person("Flavia", "Alvarez-Denis")

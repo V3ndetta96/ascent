@@ -1,3 +1,12 @@
+# ascent (development version)
+
+* Wording only: the three layers are now described as a *characterization* of
+  functional restructuring rather than a *decomposition*, because they do not
+  add up to a total. The package title changes accordingly. The species
+  leverage and the between/within-entity split are still called
+  decompositions, because they are exact additive decompositions. No code or
+  results change.
+
 # ascent 0.5.0
 
 * This release follows 0.1.1 on CRAN. Versions 0.2.0 to 0.4.0 were never on

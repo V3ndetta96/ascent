@@ -4,7 +4,7 @@
 \name{ascent-package}
 \alias{ascent}
 \alias{ascent-package}
-\title{ascent: Multi-Layer Decomposition of Functional Community Restructuring}
+\title{ascent: Multi-Layer Characterization of Functional Community Restructuring}
 \description{
 \code{ascent} implements the ASC-CFD framework (Assemblage Shift
 Characterization - Community Functional Dynamics). It splits the change in

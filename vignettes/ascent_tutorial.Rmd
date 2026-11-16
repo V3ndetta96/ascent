@@ -1,10 +1,10 @@
 ---
-title: "ascent: decomposing functional community restructuring"
+title: "ascent: characterizing functional community restructuring"
 author: "Rogelio R. Muñoz-Li & Flavia Alvarez-Denis"
 date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{ascent: decomposing functional community restructuring}
+  %\VignetteIndexEntry{ascent: characterizing functional community restructuring}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

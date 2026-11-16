@@ -1,4 +1,4 @@
-#' ascent: Multi-Layer Decomposition of Functional Community Restructuring
+#' ascent: Multi-Layer Characterization of Functional Community Restructuring
 #'
 #' @description
 #' \code{ascent} implements the ASC-CFD framework (Assemblage Shift

@@ -1,4 +1,4 @@
-# ascent: A multi-layer framework for decomposing functional community restructuring into positional, dispersive and boundary components
+# ascent: A multi-layer framework for characterizing functional community restructuring through positional, dispersive and boundary components
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20388185.svg)](https://doi.org/10.5281/zenodo.20388185)
 
@@ -14,15 +14,15 @@ directional shifts, internal reorganization, or expansion and contraction
 of functional boundaries.
 
 The `ascent` package implements the ASC-CFD framework to explicitly
-decompose these processes. 
+characterize these processes. 
 
-`ascent` provides a multi-layer topological approach to **decompose functional community restructuring into positional, dispersive, and boundary components, tested against sampling and trait null models.**
+`ascent` provides a multi-layer topological approach to **characterize functional community restructuring through positional, dispersive, and boundary components, tested against sampling and trait null models.**
 
 Whether you are evaluating temporal perturbations (e.g., deforestation, climate change) or spatial beta-diversity gradients, `ascent` allows you to reconstruct the geometric trajectory of ecosystems and identify the specific taxa driving these shifts.
 
 ## 🧠 Core Architecture
 
-The framework evaluates ecological dynamics by deconstructing them into three analytically distinct geometric layers within the retained functional space:
+The framework characterizes ecological dynamics through three analytically distinct geometric layers within the retained functional space:
 
 1. **Positional Component ($\Delta C$):** The net directional displacement of the community centroid. Measures the displacement of the community functional centroid within the retained trait space.
 2. **Dispersive Component ($\Delta FDis$):** The internal demographic reorganization. Quantifies whether biomass is concentrating into central redundant strategies or expanding towards peripheral phenotypes.
@@ -58,7 +58,7 @@ This allows users to move beyond community-level metrics and directly quantify t
 ### Why not just use Functional Beta Diversity?
 
 Current frameworks quantify the magnitude of functional turnover between communities.
-ascent instead decomposes restructuring into three distinct mechanisms:
+ascent instead characterizes restructuring through three distinct layers:
 
 | Question                                          | Classical beta diversity | ascent |
 | ------------------------------------------------- | ------------------------ | ------ |
@@ -183,6 +183,6 @@ This property ensures that the sum of all individual species contributions exact
 
 While the official manuscript is in preparation, if you use `ascent` in your research, please cite the package directly:
 
-Muñoz-Li, R. R. & F. Alvarez-Denis (2026). ascent: Multi-Layer Decomposition of Functional Community Restructuring. R package. https://doi.org/10.5281/zenodo.20388185
+Muñoz-Li, R. R. & F. Alvarez-Denis (2026). ascent: Multi-Layer Characterization of Functional Community Restructuring. R package. https://doi.org/10.5281/zenodo.20388185
 
 The entry for the installed version is given by `citation("ascent")`.
