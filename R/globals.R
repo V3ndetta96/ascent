@@ -6,7 +6,7 @@
 
 if(getRversion() >= "2.15.1") {
   utils::globalVariables(c(
-    # Variables usadas en plot.ascfcd y plot.ascfcd_pw
+    # Variables usadas en plot.ascent_paired y plot.ascent_pairwise
     "PC1",
     "PC2",
     "State",

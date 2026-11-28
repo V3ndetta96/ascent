@@ -6,9 +6,13 @@
 #' \code{k} nor \code{h} is given, the number of entities is chosen as the one
 #' with the highest mean silhouette width. The result can be passed to
 #' \code{\link{asc_null}} (A on counts summed by entity) and
-#' \code{\link{asc_transitions}} (displacement between vs within entities),
-#' which is the recommended way to detect replacement among functionally
-#' similar species (redundancy or compensation).
+#' \code{\link{asc_transitions}} (displacement between vs within entities)
+#' to explore whether species were replaced by functionally similar ones.
+#' This use is exploratory: only replacement within an entity is seen
+#' (similar species placed in different entities look like a change between
+#' entities, so a negative result does not rule out redundancy), the signal
+#' was weak in the validation except for strong compensation, and it depends
+#' on the number of entities.
 #'
 #' @details
 #' Three criteria are computed for \code{k = 2, ..., k_max} on the same tree:
@@ -24,10 +28,11 @@
 #'     useful, but conclusions should be checked with neighbouring values of
 #'     \code{k}.
 #' }
-#' In the validation (continuous traits of 42 butterfly species), the
-#' silhouette choice (k = 13) separated compensation from directed change,
-#' whereas very coarse entities (k = 5, Mojena's choice there) classified part
-#' of a directed change as "within entities". With discrete traits,
+#' In the validation (continuous traits of 42 butterfly species), very coarse
+#' entities (k = 5, Mojena's choice there) classified part of a directed change
+#' as "within entities", whereas the silhouette choice (k = 13) did not. Even
+#' with k = 13, compensation between similar species was detected only when it
+#' was strong, and not when the species fell in different entities. With discrete traits,
 #' \code{h = 0} gives entities in the strict sense (species sharing exactly the
 #' same trait combination); this use has not been evaluated by simulation.
 #'
@@ -45,7 +50,9 @@
 #' @param correction,type,weights Passed to the trait distance; see
 #'   \code{\link{asc_paired}}.
 #'
-#' @return An S3 object of class \code{ascfcd_entities} with
+#' @return An S3 object of class \code{ascent_entities} (it also carries the
+#'   class \code{ascfcd_entities} of ascent 0.5.0, which will be dropped in
+#'   0.6.0) with
 #'   \code{membership} (named vector: species -> entity, accepted by
 #'   \code{asc_null()} and \code{asc_transitions()}), \code{k},
 #'   \code{entity_classification} (species, entity and traits),
@@ -130,7 +137,7 @@ asc_entities <- function(traits, dist_method = "gower", hclust_method = "ward.D2
     metric = dist_method,
     correction = correction
   )
-  class(output) <- "ascfcd_entities"
+  class(output) <- c("ascent_entities", "ascfcd_entities")
   output
 }
 

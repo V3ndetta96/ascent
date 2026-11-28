@@ -11,7 +11,7 @@ test_that("assess_functional_space returns correct structure and values", {
 
   diag <- assess_functional_space(traits, dist_method = "euclidean")
 
-  expect_s3_class(diag, "ascfcd_space")
+  expect_s3_class(diag, "ascent_space")
   expect_equal(diag$n_species, 5)
   expect_equal(diag$n_traits, 2)
   expect_true(diag$quality > 0)

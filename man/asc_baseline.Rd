@@ -2,13 +2,13 @@
 % Please edit documentation in R/asc_baseline.R
 \name{asc_baseline}
 \alias{asc_baseline}
-\title{Baseline Functional Topology of Entities}
+\title{Functional Metrics of Each Community}
 \usage{
 asc_baseline(
   traits,
   abund,
   dist_method = "gower",
-  dim_retention = c("variance", "broken_stick"),
+  dim_retention = c("msd", "variance", "broken_stick"),
   var_tol = 0.8,
   na.rm = TRUE,
   correction = c("none", "sqrt"),
@@ -17,35 +17,55 @@ asc_baseline(
 )
 }
 \arguments{
-\item{traits}{A data frame or matrix of functional traits.}
+\item{traits}{A data frame or matrix of functional traits, one row per
+species (row names = species). Categorical traits should be factors.}
 
-\item{abund}{A data frame or matrix of species abundances.}
+\item{abund}{A data frame or matrix of abundances, one row per community
+and one column per species (matched to \code{traits} by name).}
 
 \item{dist_method}{Distance metric for the trait matrix. Default is "gower".}
 
-\item{dim_retention}{Character. Method for dimensionality reduction. Options are \code{"variance"} or \code{"broken_stick"}.}
+\item{dim_retention}{Character. How many PCoA axes to keep: \code{"msd"}
+(default since 0.5.1: the number of axes, 2 to 10, whose Euclidean
+distances best reproduce the trait distances, i.e. the minimum mean
+squared deviation of Maire et al. 2015), \code{"variance"} (axes needed
+to reach \code{var_tol} of the positive variance; the default up to
+0.5.0, use it to reproduce earlier results) or \code{"broken_stick"}
+(axes explaining more than the broken-stick expectation).
+\code{\link{assess_functional_space}} shows the fidelity for each number
+of axes.}
 
-\item{var_tol}{Numeric. Proportion of cumulative variance to retain. Default is 0.80.}
+\item{var_tol}{Numeric. Proportion of cumulative variance to retain when
+\code{dim_retention = "variance"}. Default is 0.80.}
 
 \item{na.rm}{Logical. Remove missing values? Default is TRUE.}
 
 \item{correction}{Character. \code{"none"} (default) builds the PCoA on the
 Gower dissimilarity, as in 0.1.1. \code{"sqrt"} uses its square root, which
 Gower (1971) showed to be Euclidean for complete data with constant
-weights (no negative eigenvalues). Recommended when the space quality is
-below 0.80. Theoretical support only: its effect on the tests has not been
-evaluated by simulation, and results with and without it are not comparable.}
+weights (no negative eigenvalues). It changes the distances
+between species (and the shape of the space), so results with and without
+it are not comparable; its effect on the tests has not been evaluated by
+simulation. An option when the space quality is low, not a default
+recommendation.}
 
 \item{type, weights}{Optional; passed unchanged to \code{\link[cluster]{daisy}}
 (e.g. to declare asymmetric binary traits or to down-weight traits coded
 in several columns). Default: not used.}
 }
 \value{
-An S3 object of class \code{ascfcd_base}.
+An S3 object of class \code{ascent_baseline} (it also carries the
+class \code{ascfcd_base} of ascent 0.5.0, which will be dropped in 0.6.0), a
+list whose main element is \code{entities_results} (one row per community:
+\code{Entity}, the CWM on each axis, \code{FDis} and \code{FRic}). Here
+"Entity" means community (row of \code{abund}), not a functional entity
+of \code{\link{asc_entities}}.
 }
 \description{
-Calculates the absolute functional centroid (CWM), functional dispersion (FDis),
-and convex hull volume (FRic) for each community or site independently.
+Calculates, for each community separately and without contrasts, the
+abundance-weighted centroid on each axis of the functional space (CWM),
+functional dispersion (FDis) and convex hull volume (FRic). Useful to
+describe the communities before comparing them.
 }
 \examples{
 # Absolute metrics of each community (no contrasts): community-weighted

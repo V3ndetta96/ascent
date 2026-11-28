@@ -158,7 +158,7 @@ test_that("between + within entities equals the shift", {
 # ==============================================================================
 test_that("asc_entities returns membership usable by asc_null and asc_transitions", {
   ent <- suppressWarnings(suppressMessages(asc_entities(tr, k_max = 5, B = 10, seed = 1)))
-  expect_s3_class(ent, "ascfcd_entities")
+  expect_s3_class(ent, "ascent_entities")
   expect_named(ent$membership, rownames(tr))
   expect_equal(ent$k, length(unique(ent$membership)))
   expect_named(ent$suggestions, c("silhouette", "mojena", "gap"))

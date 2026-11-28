@@ -4,7 +4,7 @@
 #' Visualizes the functional trajectory (Centroid shift) and volume shift (Convex Hull)
 #' of a specific site/contrast in the PCoA space, alongside the species leverage.
 #'
-#' @param x An object of class \code{ascfcd}.
+#' @param x An object of class \code{ascent_paired}.
 #' @param contrast Character. The exact name of the site/contrast to plot.
 #' @param type Character. What to plot? \code{"pcoa"} (Trajectory & Hull), \code{"leverage"} (Drivers), or \code{"both"}. Default is \code{"both"}.
 #' @param n_sp Integer. Number of top species to display in the leverage plot. Default is 10.
@@ -13,7 +13,7 @@
 #' @import ggplot2
 #' @return A ggplot object (or patchwork object if \code{type = "both"}).
 #' @export
-plot.ascfcd <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_sp = 10, ...) {
+plot.ascent_paired <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_sp = 10, ...) {
 
   type <- match.arg(type)
   if(!(contrast %in% names(x$rDelta_C))) {
@@ -114,7 +114,7 @@ plot.ascfcd <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_sp 
 #' @description
 #' Visualizes spatial functional restructuring (Centroid & Hull) between two communities.
 #'
-#' @param x An object of class \code{ascfcd_pw}.
+#' @param x An object of class \code{ascent_pairwise}.
 #' @param contrast Character. The contrast to plot (e.g., "SiteA_vs_SiteB").
 #' @param type Character. What to plot? \code{"pcoa"}, \code{"leverage"}, or \code{"both"}.
 #' @param n_sp Integer. Number of top species to display. Default is 10.
@@ -123,7 +123,7 @@ plot.ascfcd <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_sp 
 #' @import ggplot2
 #' @return A ggplot object.
 #' @export
-plot.ascfcd_pw <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_sp = 10, ...) {
+plot.ascent_pairwise <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_sp = 10, ...) {
 
   type <- match.arg(type)
   if(!(contrast %in% names(x$directional_vectors))) {
@@ -200,13 +200,13 @@ plot.ascfcd_pw <- function(x, contrast, type = c("both", "pcoa", "leverage"), n_
 #' @description
 #' Plots the hierarchical clustering dendrogram of the functional entities.
 #'
-#' @param x An object of class \code{ascfcd_entities}.
+#' @param x An object of class \code{ascent_entities}.
 #' @param ... Additional graphical arguments passed to \code{plot.hclust}.
 #'
 #' @return No return value, called for side effects (plots a dendrogram).
 #'
 #' @export
-plot.ascfcd_entities <- function(x, ...) {
+plot.ascent_entities <- function(x, ...) {
   plot(x$hclust_obj, main = "Functional Entities Dendrogram",
        xlab = "Species", ylab = paste(tools::toTitleCase(x$metric), "Distance"),
        sub = paste("Method:", x$method), cex = 0.8, ...)
@@ -223,7 +223,7 @@ plot.ascfcd_entities <- function(x, ...) {
 #' @description
 #' Visualizes the top species driving functional centroid displacement.
 #'
-#' @param x An object of class \code{ascfcd_transitions}.
+#' @param x An object of class \code{ascent_transitions}.
 #' @param contrast Character. The contrast to plot.
 #' @param n_sp Integer. Number of top species to display. Default is 10.
 #' @param ... Additional graphical arguments.
@@ -231,7 +231,7 @@ plot.ascfcd_entities <- function(x, ...) {
 #' @import ggplot2
 #' @return A ggplot object.
 #' @export
-plot.ascfcd_transitions <- function(x, contrast, n_sp = 10, ...) {
+plot.ascent_transitions <- function(x, contrast, n_sp = 10, ...) {
   if(!(contrast %in% names(x))) {
     stop(sprintf("Contrast '%s' not found. Available: %s", contrast, paste(names(x), collapse = ", ")))
   }
