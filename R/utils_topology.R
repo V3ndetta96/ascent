@@ -41,7 +41,8 @@
 #'
 #' @param traits Data frame or matrix of functional traits.
 #' @param dist_method Distance metric (default \code{"gower"}).
-#' @param dim_retention Method for axis selection (\code{"variance"} or \code{"broken_stick"}).
+#' @param dim_retention Method for axis selection (\code{"msd"}, the
+#'   default, \code{"variance"} or \code{"broken_stick"}).
 #' @param var_tol Proportion of cumulative variance to retain.
 #' @param correction \code{"none"} (default) or \code{"sqrt"}; see \code{.trait_distance}.
 #' @param type,weights Passed to \code{cluster::daisy} (default: not used).
@@ -58,7 +59,7 @@
 #'
 #' @noRd
 .build_functional_space <- function(traits, dist_method = "gower",
-                                     dim_retention = "variance", var_tol = 0.80,
+                                     dim_retention = "msd", var_tol = 0.80,
                                      correction = "none", type = NULL, weights = NULL) {
 
   d_mat <- .trait_distance(traits, dist_method, correction, type, weights)
@@ -81,14 +82,7 @@
     ))
   }
 
-  if (dim_retention == "variance") {
-    k_valid <- min(which(cum_var >= var_tol))
-  } else if (dim_retention == "broken_stick") {
-    n_eig <- length(eig_pos)
-    bs_expected <- sapply(1:n_eig, function(k) sum(1 / (k:n_eig)) / n_eig)
-    k_valid <- sum(rel_var > bs_expected)
-  }
-  if (k_valid < 2) k_valid <- 2
+  k_valid <- .retain_axes(eig_pos, pcoa_res$points, d_mat, dim_retention, var_tol)
 
   axis_var <- rel_var[1:k_valid]
   total_var_retained <- cum_var[k_valid]
@@ -98,6 +92,7 @@
   list(
     F_mat = F_mat,
     k_retained = k_valid,
+    dim_retention = dim_retention,
     var_retained = total_var_retained,
     axis_var = axis_var,
     quality = quality,
@@ -196,6 +191,38 @@
 
 # PCoA without cmdscale's warning about non-positive eigenvalues: negative
 # eigenvalues are already reported through the quality index (internal)
+# Number of PCoA axes to retain (internal). "variance": smallest k reaching
+# var_tol of the positive variance; "broken_stick": axes explaining more than
+# the broken-stick expectation; "msd": k (2-10) minimising the mean squared
+# deviation between the trait distances and the Euclidean distances in the
+# first k axes, both scaled to a maximum of 1 (Maire et al. 2015). At least 2.
+.retain_axes <- function(eig_pos, points, d_mat, method, var_tol = 0.80) {
+  rel_var <- eig_pos / sum(eig_pos)
+  k <- switch(method,
+    variance = min(which(cumsum(rel_var) >= var_tol)),
+    broken_stick = {
+      n_eig <- length(eig_pos)
+      sum(rel_var > sapply(seq_len(n_eig), function(j) sum(1 / (j:n_eig)) / n_eig))
+    },
+    msd = {
+      m <- .msd_by_k(d_mat, points, min(10L, ncol(points)))
+      m[1] <- Inf
+      which.min(m)
+    },
+    stop("Unknown dim_retention: ", method))
+  max(2L, as.integer(k))
+}
+
+# mSD of Maire et al. (2015) for k = 1..k_max retained axes (internal)
+.msd_by_k <- function(d_mat, points, k_max) {
+  dv <- as.vector(stats::as.dist(as.matrix(d_mat)))
+  dv <- dv / max(dv)
+  vapply(seq_len(k_max), function(k) {
+    e <- as.vector(stats::dist(points[, seq_len(k), drop = FALSE]))
+    mean((e / max(e) - dv)^2)
+  }, numeric(1))
+}
+
 .pcoa <- function(d_mat, k) {
   withCallingHandlers(
     stats::cmdscale(d_mat, k = k, eig = TRUE),

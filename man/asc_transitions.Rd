@@ -12,7 +12,8 @@ asc_transitions(
 )
 }
 \arguments{
-\item{x}{An object of class \code{ascfcd} or \code{ascfcd_pw}.}
+\item{x}{An object from \code{asc_paired} (class \code{ascent_paired}) or
+\code{asc_pairwise} (class \code{ascent_pairwise}).}
 
 \item{ref}{Character. Reference point for the projections:
 \code{"midpoint"} (default), \code{"reference"} or \code{"comparison"}.}
@@ -23,14 +24,18 @@ named vector (names = species) giving each species' entity.}
 \item{...}{Further arguments passed to or from other methods.}
 }
 \value{
-An S3 object of class \code{ascfcd_transitions}: a list with one
+An S3 object of class \code{ascent_transitions} (it also carries the
+class \code{ascfcd_transitions} of ascent 0.5.0, which will be dropped in
+0.6.0): a list with one
 element per contrast (or pair), each containing \code{species_leverage}
 (columns \code{Species}, \code{Group}, \code{Delta_p}, \code{Projection},
-\code{Leverage}; species absent from both states are omitted),
+\code{Leverage}, \code{Orthogonal}; species absent from both states are
+omitted),
 \code{partition} (columns \code{Group}, \code{Fraction},
 \code{Min_across_refs}, \code{Max_across_refs}), \code{entities}
 (\code{Shift}, \code{Between}, \code{Within}, \code{Within_fraction}, or
-\code{NULL}), \code{shift} and \code{ref}.
+\code{NULL}; descriptive: see \code{\link{asc_entities}} for its
+limits), \code{shift} and \code{ref}.
 }
 \description{
 Describes \emph{who} moved the functional centroid (no p-values; for tests
@@ -42,10 +47,11 @@ displacement \eqn{||\Delta C||} for any reference point.
 \item \strong{Partition}: share of the displacement due to species shared
 by both states, gained (only in the comparison) and lost (only in the
 reference).
-\item \strong{Entities} (optional): share of the displacement that occurs
-between functional entities (their total abundances change) and within
-entities (which species dominates inside each entity changes). The two
-parts add up exactly to the displacement.
+\item \strong{Entities} (optional, exploratory): share of the
+displacement that occurs between functional entities (their total
+abundances change) and within entities (which species dominates inside
+each entity changes). The two parts add up exactly to the displacement.
+See \code{\link{asc_entities}} for its limits.
 }
 }
 \details{
@@ -58,6 +64,15 @@ it gives the same partition whichever state is called the reference, which
 matters for pairwise comparisons. The partition also reports its minimum
 and maximum across the three reference points; a wide range means the
 partition should be interpreted with caution.
+
+Leverage keeps only the part of each species' contribution that lies along
+the displacement. A species can change a lot in a direction perpendicular
+to the displacement (and be compensated by other species) and still have a
+small leverage. \code{Orthogonal} reports the size of that perpendicular
+part, \eqn{|| \Delta p_i (F_i - r) - Leverage_i \, u ||}, so that "small
+leverage" is not read as "small change": a species with small leverage
+and large \code{Orthogonal} changed in abundance, but along another
+direction of the trait space.
 
 In version 0.1.1 the reference point was the reference centroid
 (\code{ref = "reference"}); per-species values differ from 0.1.1 unless

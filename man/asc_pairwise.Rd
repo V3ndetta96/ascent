@@ -2,13 +2,13 @@
 % Please edit documentation in R/asc_pairwise.R
 \name{asc_pairwise}
 \alias{asc_pairwise}
-\title{Pairwise Functional Spatial Divergence}
+\title{Functional Differences Among Many Communities}
 \usage{
 asc_pairwise(
   traits,
   abund,
   dist_method = "gower",
-  dim_retention = c("variance", "broken_stick"),
+  dim_retention = c("msd", "variance", "broken_stick"),
   var_tol = 0.8,
   na.rm = TRUE,
   correction = c("none", "sqrt"),
@@ -17,40 +17,66 @@ asc_pairwise(
 )
 }
 \arguments{
-\item{traits}{A data frame or matrix of functional traits.}
+\item{traits}{A data frame or matrix of functional traits, one row per
+species (row names = species). Categorical traits should be factors.}
 
-\item{abund}{A data frame or matrix of species abundances.}
+\item{abund}{A data frame or matrix of abundances, one row per community
+(unique row names, which name the pairs) and one column per species
+(matched to \code{traits} by name). Use counts of individuals for null
+model A.}
 
 \item{dist_method}{Distance metric for the trait matrix. Default is "gower".}
 
-\item{dim_retention}{Character. Method for dimensionality reduction.}
+\item{dim_retention}{Character. How many PCoA axes to keep: \code{"msd"}
+(default since 0.5.1: the number of axes, 2 to 10, whose Euclidean
+distances best reproduce the trait distances, i.e. the minimum mean
+squared deviation of Maire et al. 2015), \code{"variance"} (axes needed
+to reach \code{var_tol} of the positive variance; the default up to
+0.5.0, use it to reproduce earlier results) or \code{"broken_stick"}
+(axes explaining more than the broken-stick expectation).
+\code{\link{assess_functional_space}} shows the fidelity for each number
+of axes.}
 
-\item{var_tol}{Numeric. Proportion of cumulative variance to retain. Default is 0.80.}
+\item{var_tol}{Numeric. Proportion of cumulative variance to retain when
+\code{dim_retention = "variance"}. Default is 0.80.}
 
 \item{na.rm}{Logical. Remove missing values? Default is TRUE.}
 
 \item{correction}{Character. \code{"none"} (default) builds the PCoA on the
 Gower dissimilarity, as in 0.1.1. \code{"sqrt"} uses its square root, which
 Gower (1971) showed to be Euclidean for complete data with constant
-weights (no negative eigenvalues). Recommended when the space quality is
-below 0.80. Theoretical support only: its effect on the tests has not been
-evaluated by simulation, and results with and without it are not comparable.}
+weights (no negative eigenvalues). It changes the distances
+between species (and the shape of the space), so results with and without
+it are not comparable; its effect on the tests has not been evaluated by
+simulation. An option when the space quality is low, not a default
+recommendation.}
 
 \item{type, weights}{Optional; passed unchanged to \code{\link[cluster]{daisy}}
 (e.g. to declare asymmetric binary traits or to down-weight traits coded
 in several columns). Default: not used.}
 }
 \value{
-An S3 object of class \code{ascfcd_pw}.
+An S3 object of class \code{ascent_pairwise} (it also carries the
+class \code{ascfcd_pw} of ascent 0.5.0, which will be dropped in 0.6.0), a
+list whose main element is \code{pairwise_results} (one row per pair:
+\code{Community_A}, \code{Community_B}, \code{Delta_C_abs},
+\code{rDelta_C_pct}, \code{Delta_FDis}, \code{Delta_FRic}), with the
+functional space (\code{F_space}, \code{k_retained},
+\code{dim_retention}, \code{quality}) and the inputs needed by
+\code{asc_null()}.
 }
 \description{
-Calculates spatial functional divergence across three layers: position (Delta C), dispersion (FDis), and volume (FRic).
+Measures the three layers (position, dispersion and volume) for every pair
+of communities, e.g. sites along a gradient or the months of a series. To
+test whether the communities differ, pass the result to
+\code{\link{asc_null}}, which runs one global test per layer over all
+communities (instead of one p-value per pair).
 }
 \note{
-\strong{Leverage direction:} In pairwise mode, leverage is computed from
-Community_A toward Community_B. Reversing the pair order reverses the
-leverage signs. The direction is determined by alphabetical ordering of
-community names.
+\strong{Direction of each pair:} each pair goes from \code{Community_A} to
+\code{Community_B}, in the order of the rows of \code{abund} (the pair of
+rows 1 and 2 is named "row1_vs_row2"). Reversing the order reverses the
+sign of the shifts and of the leverages.
 
 \strong{Normalization:} Delta FDis and Delta FRic are absolute differences (see
 \code{\link{asc_paired}} for details).
@@ -67,6 +93,10 @@ summary(pw)
 pr <- pw$pairwise_results
 head(pr[order(-pr$rDelta_C_pct), c("Community_A", "Community_B", "rDelta_C_pct")], 3)
 
-# To test whether the communities differ, see the global test in ?asc_null
+\donttest{
+# Do the communities differ (A), and is the variation organised by traits (B)?
+pw <- asc_null(pw, n_perm = 99, seed = 1)
+summary(pw)
+}
 
 }

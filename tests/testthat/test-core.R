@@ -27,7 +27,7 @@ test_that("asc_paired returns correct class and structure", {
   res <- asc_paired(traits_10sp, abund,
                      sites = c("S1", "S1"), time = c("R", "I"), ref_time = "R")
 
-  expect_s3_class(res, "ascfcd")
+  expect_s3_class(res, "ascent_paired")
   expect_true("rDelta_C" %in% names(res))
   expect_true("quality" %in% names(res))
   expect_true(is.numeric(res$quality) && res$quality > 0)
@@ -132,7 +132,7 @@ test_that("asc_pairwise returns correct class and handles multiple communities",
 
   res <- asc_pairwise(traits_10sp, abund)
 
-  expect_s3_class(res, "ascfcd_pw")
+  expect_s3_class(res, "ascent_pairwise")
   expect_equal(nrow(res$pairwise_results), 3)  # 3 choose 2
   expect_true(all(res$pairwise_results$rDelta_C_pct >= 0))
 })
@@ -155,7 +155,7 @@ test_that("asc_null appends null_models with correct structure", {
   expect_true("null_models" %in% names(res))
   expect_s3_class(res$null_models, "data.frame")
   expect_named(res$null_models, c("Contrast", "Test", "Layer", "Observed", "Null_mean",
-                                  "Null_sd", "SES", "P_upper", "P_lower", "P_two"))
+                                  "Null_sd", "SES", "P_upper", "P_lower", "P_two", "P_adj"))
   expect_setequal(unique(res$null_models$Test), c("A_individuals", "B_stratified"))
   expect_setequal(unique(res$null_models$Layer), c("Position", "Dispersion", "Volume"))
 })
@@ -189,7 +189,7 @@ test_that("asc_transitions returns class and leverage additivity", {
                      sites = c("S1", "S1"), time = c("R", "I"), ref_time = "R")
   trans <- asc_transitions(res)
 
-  expect_s3_class(trans, "ascfcd_transitions")
+  expect_s3_class(trans, "ascent_transitions")
   expect_true("S1" %in% names(trans))
 
   # Leverage additivity: sum(Lev) = ||Delta_C||

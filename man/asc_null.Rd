@@ -4,13 +4,25 @@
 \alias{asc_null}
 \title{Null Models for Multi-Layer Functional Shifts}
 \usage{
-asc_null(x, n_perm = 999, seed = NULL, stratum_size = 5, entities = NULL)
+asc_null(
+  x,
+  n_perm = 999,
+  seed = NULL,
+  stratum_size = 5,
+  entities = NULL,
+  two_sided = c("centred", "doubled"),
+  p_adjust = "BH"
+)
 }
 \arguments{
-\item{x}{An object of class \code{ascfcd} (from \code{asc_paired}) or
-\code{ascfcd_pw} (from \code{asc_pairwise}).}
+\item{x}{An object of class \code{ascent_paired} (from \code{asc_paired})
+or \code{ascent_pairwise} (from \code{asc_pairwise}). Objects created
+with ascent 0.5.0 (classes \code{ascfcd} and \code{ascfcd_pw}) are
+accepted.}
 
-\item{n_perm}{Integer. Number of permutations. Default is 999.}
+\item{n_perm}{Integer. Number of permutations. Default is 999. When the
+number of possible allocations of samples is at most \code{n_perm}, all
+of them are used instead (exact test).}
 
 \item{seed}{Integer or \code{NULL}. If given, results are reproducible and
 the user's random number stream is left unchanged.}
@@ -21,24 +33,51 @@ similar abundance; larger values approach the unstratified permutation.}
 
 \item{entities}{Optional. An object from \code{\link{asc_entities}} or a
 named vector (names = species) giving each species' entity.}
+
+\item{two_sided}{Character. Convention for the two-tailed p-value of
+dispersion and volume (see Two-tailed p-values): \code{"centred"}
+(default) or \code{"doubled"}.}
+
+\item{p_adjust}{Character. Method used to adjust the p-values of the three
+layers within each contrast and test (see Multiple testing). One of
+\code{stats::p.adjust.methods}; default \code{"BH"} (Benjamini and
+Hochberg, 1995). \code{"none"} keeps them unadjusted.}
 }
 \value{
 The input object with \code{null_models} appended: a data frame
 with one row per contrast, test and layer, and columns \code{Contrast},
 \code{Test}, \code{Layer}, \code{Observed}, \code{Null_mean},
 \code{Null_sd}, \code{SES}, \code{P_upper}, \code{P_lower} and
-\code{P_two} (two-tailed, centred on the null mean). P-values are
-\eqn{(b + 1)/(n + 1)} and are not rounded. For pairwise objects,
-\code{site_contribution} is also appended. \code{null_settings} records
-the options used. Use \code{summary()} for a reading of each test.
+\code{P_two} (two-tailed, with the convention set by \code{two_sided}),
+and \code{P_adj}
+(the p-value used for interpretation, adjusted with \code{p_adjust}).
+P-values are \eqn{(b + 1)/(n + 1)} and are not rounded. For B, the row
+of position refers to the axis-standardised statistic (\code{Observed},
+\code{Null_mean}, \code{Null_sd}, \code{SES} and the p-values).
+\code{b_position_norm} gives B for position with the statistic of 0.5.0
+(\eqn{||\Delta C||}, or the mean distance to the common centroid in the
+global test), one row per contrast. \code{trait_shifts} (see Which trait
+changed) gives, per contrast, \code{Trait}, \code{Type} (\code{"numeric"}
+or \code{"level"}), \code{Delta} and \code{Std_shift}, ordered by
+\code{|Std_shift|}; in the
+global test \code{Delta} is the standard deviation among communities of
+the weighted mean of the trait and \code{Std_shift} its variance relative
+to the null mean. For pairwise
+objects, \code{site_contribution} is also appended. \code{null_settings}
+records the options used and, in \code{permutation}, how samples were
+permuted for A in each contrast (design, number of blocks, number of
+possible allocations, exact enumeration or not, and the smallest
+attainable p-value for position). Use \code{summary()} for a reading of
+each test.
 }
 \description{
 Tests each ASC-CFD layer (position, dispersion, volume) against two
 complementary null models, and dispatches on the class of \code{x}:
 \itemize{
-\item objects from \code{\link{asc_paired}} get one set of tests per
-contrast (reference vs comparison);
-\item objects from \code{\link{asc_pairwise}} get a single
+\item objects from \code{\link{asc_paired}} (class \code{ascent_paired})
+get one set of tests per contrast (reference vs comparison);
+\item objects from \code{\link{asc_pairwise}} (class
+\code{ascent_pairwise}) get a single
 \strong{global test} over all communities at once (no p-value per pair).
 }
 The letters differ from version 0.1.x: A is now the sampling null model and
@@ -51,8 +90,49 @@ H0: the communities are samples of the same community. Individuals are
 pooled and reassigned at random keeping sample sizes. When both states of
 a contrast have replicates, whole replicates are permuted instead (A by
 samples), which accounts for variation among replicates (individuals that
-are captured in groups inflate A by individuals). A needs \strong{counts of
+are captured in groups inflate A by individuals). If the samples of both
+states were taken in matched units (\code{blocks} in \code{\link{asc_paired}}),
+samples are exchanged only within each block. A needs \strong{counts of
 individuals}; with relative abundances it is skipped with a warning.
+}
+
+\section{Choosing the permutation for A}{
+
+The permutation is chosen from the design described in
+\code{\link{asc_paired}}; \code{summary()} reports which one was used.
+\itemize{
+\item \strong{One sample per state}: A by individuals. It tests
+multinomial sampling error only; ordinary variation between samples
+(e.g. between two months of the same community) can look like a change.
+Use replicates whenever possible.
+\item \strong{Replicates taken in matched units} (both states sampled in
+the same months, plots or survey rounds): give that unit as
+\code{blocks} in \code{asc_paired()}. Samples are exchanged between
+states only within each block, so effects shared by the samples of a
+block (weather of a month, a survey round) are removed from the test.
+Blocks do not correct temporal autocorrelation within the series of
+each state: in the validation, with month-to-month persistence like
+that of the butterfly data (rho = 0.28), A within blocks still gave
+6-16\\% false positives. Matching removes shared effects, not
+pseudoreplication.
+\item \strong{Independent replicates} (spaced in time or space, not
+matched): free permutation of whole samples (no \code{blocks}).
+\item \strong{Consecutive replicates} (e.g. consecutive months of each
+state, matched or not): they are not independent (pseudoreplicates). No
+permutation removes this dependence; A, like PERMANOVA and other tests
+that permute samples, becomes liberal (9.7-17\\% false positives in the
+validation). Space the samples in time or treat the p-values as
+indicative.
+}
+When the number of possible allocations of samples is at most
+\code{n_perm}, all of them are enumerated (exact test). With
+\code{blocks}, there are \eqn{\prod_j \binom{n_j}{r_j}} allocations
+(\eqn{n_j} samples in block \eqn{j}, \eqn{r_j} of them in the reference
+state); with one sample of each state per block, \eqn{2^{B}} for
+\eqn{B} blocks. Ask for \code{n_perm} at least that large to enumerate them.
+Few blocks give few allocations: with four matched pairs there are 16, and
+the smallest attainable p-value for position is 0.125, so the test cannot
+reject at alpha = 0.05 (a warning is given).
 }
 
 \section{Null model B (traits, stratified)}{
@@ -60,39 +140,120 @@ individuals}; with relative abundances it is skipped with a warning.
 H0: the shift does not depend on which traits the species have. Abundances
 are kept and species coordinates are permuted only among species of similar
 abundance (groups of \code{stratum_size} species ranked by mean abundance).
-Stratification removes the bias of unrestricted trait permutation in
-empirical trait spaces. Upper tail: the shift is directed by traits.
-Lower tail: the shift is smaller than expected from the traits
-(compensation). B has low power for compensation between similar species:
-use \code{entities} for that. In the validation, B was slightly liberal for
-dispersion (6.5\\% false positives at alpha = 0.05) and when individuals are
-captured in groups (7.2\\%); interpret p-values close to 0.05 with caution.
-\code{stratum_size = Inf} gives the unstratified permutation among the
-species present, which was biased in empirical trait spaces and is not
-recommended.
+Stratification calibrates the test in empirical trait spaces; it does not
+add power. \code{stratum_size = Inf} gives the unstratified permutation
+among the species present, which was biased in empirical trait spaces and
+is not recommended; values near 5 (e.g. 3 to 10) can be used to check that
+conclusions do not depend on the stratum size.
+
+B is read from its upper tail: the shift is larger than expected if traits
+were unrelated to the change in abundances, i.e. the change is directed by
+traits. Read B where A detects a change. The lower tail (a shift smaller
+than expected from the traits) is reported for description only: it had
+little power to detect compensation in the validation.
+
+For position, the statistic of B is axis-standardised: the shift of the
+centroid along each axis is divided by its standard deviation under the
+null and the squares are summed over axes (\eqn{\sum_k (v_k / s_k)^2},
+about the number of axes when there is no change). Each axis counts in
+units of its own chance variation, so a change along a minor axis (a trait
+unrelated to the first axis) is detected as well as one along the first
+axis. With the length of the shift, \eqn{||\Delta C||} (the statistic up
+to 0.5.0), the first axis dominated and changes in minor traits were rarely
+detected; the price of the new statistic is somewhat less power when the
+change lies along the first axis. B with \eqn{||\Delta C||}, from the same
+permutations, is kept in \code{b_position_norm}; with the same seed the
+permutations are those of 0.5.0.
+
+In the validation, B was slightly liberal for dispersion (6.5\\% false
+positives at alpha = 0.05), when individuals are captured in groups
+(7.2\\%) and, for position, when only the evenness of the community
+changes (about 7-8\\%, with either statistic); interpret p-values close to
+0.05 with caution.
+}
+
+\section{Which trait changed}{
+
+The same permutations of B give, for each trait, the change of its
+abundance-weighted mean, returned in \code{trait_shifts}; \code{summary()}
+names the trait with the largest standardised shift. Numeric traits are
+used as they are (\code{Delta} in the units of the trait). Each level of a
+categorical trait (factor, character or logical) is used as a 0/1
+indicator, named "trait = level" (only the second level when there are two),
+so its \code{Delta} is the change in the share of abundance of species with
+that level. \code{Std_shift} is the shift in null standard deviations:
+values of about 1 or less are within chance variation. This describes which
+trait moved most; it is not a test (no p-value is given: in the validation,
+with numeric traits, its maximum was liberal under changes not related to
+traits, and it has not been evaluated with categorical traits). Traits that
+are correlated move together, so it points to a group of related traits,
+not necessarily to the trait that caused the change. Missing values are set
+to the mean of the trait.
 }
 
 \section{Entities}{
 
 With \code{entities} (from \code{\link{asc_entities}} or a named vector
 assigning each species to an entity), A is repeated on counts summed by
-entity. "A significant for species but not for entities", together with a
-large fraction of the shift occurring within entities
-(\code{\link{asc_transitions}}), indicates replacement among functionally
-similar species (redundancy or compensation).
+entity. This is exploratory. "A significant for species but not for
+entities", together with a large fraction of the shift occurring within
+entities (\code{\link{asc_transitions}}), is consistent with replacement
+among functionally similar species. Only replacement within an entity is
+seen: similar species placed in different entities look like a change
+between entities, so a negative result does not rule out redundancy. In
+the validation the signal was weak except for strong compensation, and it
+depends on the number of entities; check neighbouring values of \code{k}.
 }
 
 \section{Global test (pairwise objects)}{
 
-Statistics: mean distance of the community centroids to their common
+With many communities, one test per pair would multiply false alarms, so
+\code{asc_null()} runs one global test per layer over all communities.
+Statistics: the mean distance of the community centroids to their common
 centroid (position), and the standard deviation among communities of FDis
 (dispersion) and FRic (volume). A global reassigns individuals among
 communities; B global applies one stratified trait permutation to all
-communities. Upper tail of A: communities differ more than samples of one
-community. Upper tail of B: the variation is organised by traits. Lower
-tail of B: less variation than expected from the traits (compensation among
-communities). The distance of each community to the common centroid is
-returned as a descriptive contribution.
+communities. All layers are read from the upper tail. A: the communities
+differ more than samples of one community would. B: the variation among
+communities is organised by traits. The lower tail of B is reported for
+description only. For position, B global uses the axis-standardised
+statistic: the variance of the community centroids along each axis divided
+by its mean under the null, summed over axes (with two communities it is
+equivalent to the paired statistic); B with the mean distance (as in 0.5.0)
+is kept in \code{b_position_norm}. The distance of each community to the
+common centroid is returned as a descriptive contribution
+(\code{site_contribution}).
+}
+
+\section{Multiple testing}{
+
+Each test (A, B, A by entities, and each global test) evaluates three
+layers, so \code{P_adj} adjusts, within each contrast and test, the three
+p-values used for interpretation: the upper tail for position (and for all
+layers of the global test) and the two-tailed value for dispersion and
+volume. The method is chosen with \code{p_adjust} (any method of
+\code{\link[stats]{p.adjust}}; default Benjamini-Hochberg). Contrasts are
+not adjusted against each other; to do so, apply
+\code{\link[stats]{p.adjust}} to the column of p-values of interest in
+\code{null_models}. The lower tail is not adjusted.
+}
+
+\section{Two-tailed p-values}{
+
+Dispersion and volume can change in either direction, so they are read with
+a two-tailed p-value, \code{P_two}. Two conventions are available
+(argument \code{two_sided}):
+\itemize{
+\item \code{"centred"} (default, as in 0.5.0): the proportion of null
+values at least as far from the null mean as the observed value.
+\item \code{"doubled"}: twice the smaller tail,
+\code{pmin(1, 2 * pmin(P_upper, P_lower))}, which judges each
+direction against its own tail.
+}
+Both are valid; they coincide when the null distribution is symmetric and
+can differ when it is asymmetric, as is common for the volume (FRic). Both
+tails are always reported, so either convention can be computed from the
+table. Choose the convention before looking at the results.
 }
 
 \examples{
@@ -101,7 +262,7 @@ returned as a descriptive contribution.
 res <- asc_paired(birds_sim$traits, birds_sim$counts,
                   sites = birds_sim$samples$site,
                   time = birds_sim$samples$time, ref_time = "Before")
-res <- asc_null(res, n_perm = 99, seed = 1)
+res <- asc_null(res, n_perm = 199, seed = 1)
 
 # The Reading column interprets each test. At "Logged", A (sampling) and
 # B (traits) detect the shift in position: the change is real and directed
@@ -111,6 +272,22 @@ summary(res)
 # The full table (one row per contrast, test and layer)
 res$null_models[res$null_models$Layer == "Position", ]
 
+# Which trait moved most at each site (descriptive)
+res$trait_shifts
+
+# Matched samples: if the k-th survey of both states had been made in the
+# same survey round, the rounds would be given as blocks. With only five
+# matched pairs the smallest attainable p-value for position is 2/32, so
+# asc_null() warns that A cannot reject at 0.05 (six pairs are the minimum)
+round <- ave(seq_along(birds_sim$samples$site),
+             birds_sim$samples$site, birds_sim$samples$time, FUN = seq_along)
+rb <- asc_paired(birds_sim$traits, birds_sim$counts,
+                 sites = birds_sim$samples$site,
+                 time = birds_sim$samples$time, ref_time = "Before",
+                 blocks = round)
+rb <- asc_null(rb, n_perm = 99, seed = 1)
+rb$null_settings$permutation
+
 # Many communities: one global test per layer instead of one p per pair
 pw <- asc_pairwise(birds_sim$traits, birds_sim$landscape)
 pw <- asc_null(pw, n_perm = 99, seed = 1)
@@ -119,6 +296,10 @@ summary(pw)
 
 }
 \references{
+Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate:
+a practical and powerful approach to multiple testing. Journal of the Royal
+Statistical Society B, 57, 289-300.
+
 Gower, J. C. (1971). A general coefficient of similarity and some of its
 properties. Biometrics, 27, 857-871.
 }

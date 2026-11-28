@@ -2,7 +2,7 @@
 % Please edit documentation in R/asc_paired.R
 \name{asc_paired}
 \alias{asc_paired}
-\title{Paired Functional Multidimensional Restructuring}
+\title{Paired Functional Restructuring (Reference vs Comparison State)}
 \usage{
 asc_paired(
   traits,
@@ -11,50 +11,94 @@ asc_paired(
   time,
   ref_time,
   dist_method = "gower",
-  dim_retention = c("variance", "broken_stick"),
+  dim_retention = c("msd", "variance", "broken_stick"),
   var_tol = 0.8,
   na.rm = TRUE,
   correction = c("none", "sqrt"),
   type = NULL,
-  weights = NULL
+  weights = NULL,
+  blocks = NULL
 )
 }
 \arguments{
-\item{traits}{A data frame or matrix of functional traits.}
+\item{traits}{A data frame or matrix of functional traits, one row per
+species (row names = species). Categorical traits should be factors.}
 
-\item{abund}{A data frame or matrix of species abundances.}
+\item{abund}{A data frame or matrix of abundances, one row per sample and
+one column per species (matched to \code{traits} by name). Use counts of
+individuals (whole numbers): null model A needs them. Several samples of
+the same site and state are replicates.}
 
-\item{sites}{A vector indicating the site identifier.}
+\item{sites}{A vector, one value per row of \code{abund}, naming the site
+(one contrast is made per site).}
 
-\item{time}{A vector indicating the temporal state.}
+\item{time}{A vector, one value per row of \code{abund}, naming the state
+of each sample.}
 
-\item{ref_time}{A character string specifying the reference state.}
+\item{ref_time}{The value of \code{time} that is the reference state; all
+other samples of a site form the comparison state.}
 
 \item{dist_method}{Distance metric for the trait matrix. Default is "gower".}
 
-\item{dim_retention}{Character. Method for dimensionality reduction.}
+\item{dim_retention}{Character. How many PCoA axes to keep: \code{"msd"}
+(default since 0.5.1: the number of axes, 2 to 10, whose Euclidean
+distances best reproduce the trait distances, i.e. the minimum mean
+squared deviation of Maire et al. 2015), \code{"variance"} (axes needed
+to reach \code{var_tol} of the positive variance; the default up to
+0.5.0, use it to reproduce earlier results) or \code{"broken_stick"}
+(axes explaining more than the broken-stick expectation).
+\code{\link{assess_functional_space}} shows the fidelity for each number
+of axes.}
 
-\item{var_tol}{Numeric. Proportion of cumulative variance to retain. Default is 0.80.}
+\item{var_tol}{Numeric. Proportion of cumulative variance to retain when
+\code{dim_retention = "variance"}. Default is 0.80.}
 
 \item{na.rm}{Logical. Remove missing values? Default is TRUE.}
 
 \item{correction}{Character. \code{"none"} (default) builds the PCoA on the
 Gower dissimilarity, as in 0.1.1. \code{"sqrt"} uses its square root, which
 Gower (1971) showed to be Euclidean for complete data with constant
-weights (no negative eigenvalues). Recommended when the space quality is
-below 0.80. Theoretical support only: its effect on the tests has not been
-evaluated by simulation, and results with and without it are not comparable.}
+weights (no negative eigenvalues). It changes the distances
+between species (and the shape of the space), so results with and without
+it are not comparable; its effect on the tests has not been evaluated by
+simulation. An option when the space quality is low, not a default
+recommendation.}
 
 \item{type, weights}{Optional; passed unchanged to \code{\link[cluster]{daisy}}
 (e.g. to declare asymmetric binary traits or to down-weight traits coded
 in several columns). Default: not used.}
+
+\item{blocks}{Optional vector, one value per row of \code{abund}, naming the
+unit in which each sample was taken when the samples of both states were
+taken in matched units: the same months, plots or survey rounds. With
+\code{blocks}, null model A exchanges samples between the two states only
+within each block (see \code{\link{asc_null}}, section "Choosing the
+permutation for A"). Leave \code{NULL} when samples are not matched.
+Blocks are used only when both states of a contrast have replicates.
+They remove effects shared by the samples of a block, but not the
+temporal autocorrelation of consecutive samples of the same state.}
 }
 \value{
-An S3 object of class \code{ascfcd}.
+An S3 object of class \code{ascent_paired} (it also carries the
+class \code{ascfcd} of ascent 0.5.0, which will be dropped in 0.6.0), a
+list whose main elements are \code{rDelta_C} (centroid shift per contrast,
+as a percentage of the largest distance between species in the functional
+space), \code{site_results} (per contrast: \code{abs_dist} =
+\eqn{||\Delta C||}, \code{Delta_FDis}, \code{Delta_FRic},
+\code{Delta_FRic_rarefied}, \code{n_samples} and the share of the shift
+along each axis), \code{F_space} (species coordinates), \code{k_retained}
+and \code{dim_retention} (number of axes and the rule used),
+\code{quality} of the PCoA and the inputs needed by \code{asc_null()}.
+\code{summary()} gives a reading; \code{plot()} draws the shift.
 }
 \description{
-Calculates centroid displacement (Layer 1), dispersion shift (Layer 2 - FDis),
-and volume shift (Layer 3 - FRic) between paired states.
+Measures, at each site, the change between a reference state and a
+comparison state (e.g. before and after an event) in three layers of the
+functional space: position (shift of the abundance-weighted centroid,
+\eqn{\Delta C}), dispersion (\eqn{\Delta}FDis) and volume
+(\eqn{\Delta}FRic). Pass the result to \code{\link{asc_null}} to test each
+layer, and to \code{\link{asc_transitions}} to see which species moved the
+centroid.
 }
 \note{
 \strong{Normalization:} Delta FDis and Delta FRic are absolute differences, not
@@ -66,15 +110,29 @@ is normalized by Dmax_regional.
 the convex hull is geometrically undefined and FRic is set to \code{NA},
 which propagates to Delta_FRic.
 
-\strong{Temporal replicates:} When multiple rows share the same site and temporal
-state (e.g., three reference plots), their relative abundances are averaged
-(column means) before computing the centroid. This is equivalent to treating
-replicates as a single pooled community. Intra-state variability is not
-propagated to downstream metrics.
+\strong{FRic and unequal replicates:} with replicates, a species counts as
+present in a state if it appears in any of its samples, so FRic grows with
+the number of samples. When the two states of a contrast have different
+numbers of samples, \code{Delta_FRic_rarefied} gives Delta FRic with the
+same number of samples in both states: FRic of the state with more samples
+is averaged over all subsets of the size of the other state (or over 200
+random subsets, with a fixed internal seed, when there are more). Use it to
+read the size of the volume change; the tests of \code{\link{asc_null}}
+keep the numbers of samples and remain valid.
+
+\strong{Replicates:} When several rows share the same site and state (e.g. five
+surveys before an event), their relative abundances are averaged (column
+means) to describe the state, so the three layers compare the mean
+community of each state. The variation among replicates is used by null
+model A, which then permutes whole samples between the states (see
+\code{\link{asc_null}}).
 }
 \examples{
 # birds_sim: two sites surveyed 5 times before and 5 times after an event.
 # At "Logged" the bird community changes; at "Control" nothing changes.
+# Check the functional space first (see ?assess_functional_space)
+assess_functional_space(birds_sim$traits)
+
 res <- asc_paired(birds_sim$traits, birds_sim$counts,
                   sites = birds_sim$samples$site,
                   time = birds_sim$samples$time, ref_time = "Before")
@@ -86,7 +144,7 @@ summary(res)
 
 \donttest{
 # Is each shift larger than sampling noise (A) and organised by traits (B)?
-res <- asc_null(res, n_perm = 99, seed = 1)
+res <- asc_null(res, n_perm = 199, seed = 1)
 summary(res)
 }
 

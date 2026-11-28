@@ -7,7 +7,7 @@
 assess_functional_space(
   traits,
   dist_method = "gower",
-  dim_retention = c("variance", "broken_stick"),
+  dim_retention = c("msd", "variance", "broken_stick"),
   var_tol = 0.8,
   correction = c("none", "sqrt"),
   type = NULL,
@@ -19,8 +19,13 @@ assess_functional_space(
 
 \item{dist_method}{Distance metric for the trait matrix. Default is \code{"gower"}.}
 
-\item{dim_retention}{Character. Method for dimensionality reduction.
-Options are \code{"variance"} or \code{"broken_stick"}. Default is \code{"variance"}.}
+\item{dim_retention}{Character. Method for choosing the number of axes:
+\code{"msd"} (default since 0.5.1: the number of axes, 2 to 10, whose
+Euclidean distances best reproduce the trait distances, i.e. the minimum
+mean squared deviation of Maire et al. 2015), \code{"variance"} (the axes
+needed to reach \code{var_tol} of the positive variance; the default up
+to 0.5.0) or \code{"broken_stick"} (axes that explain more variance than
+the broken-stick expectation).}
 
 \item{var_tol}{Numeric. Proportion of cumulative variance to retain (used
 when \code{dim_retention = "variance"}). Default is 0.80.}
@@ -32,17 +37,23 @@ Gower 1971). Use it to compare the quality of both spaces.}
 \item{type, weights}{Optional; passed unchanged to \code{\link[cluster]{daisy}}.}
 }
 \value{
-A list of class \code{ascfcd_space} with:
+A list of class \code{ascent_space} (it also carries the class
+\code{ascfcd_space} of ascent 0.5.0, which will be dropped in 0.6.0) with:
 \describe{
 \item{quality}{Numeric. PCoA quality index (\code{sum(positive_eig) / sum(abs(all_eig))}). Values above 0.80 are generally acceptable.}
 \item{n_species}{Integer. Number of species in the trait matrix.}
 \item{n_traits}{Integer. Number of traits.}
 \item{k_retained}{Integer. Number of PCoA axes retained.}
+\item{dim_retention}{Character. Rule used to choose them.}
 \item{var_retained}{Numeric. Cumulative variance explained by retained axes.}
 \item{axis_var}{Numeric vector. Relative variance per retained axis.}
 \item{n_neg_eigenvalues}{Integer. Count of negative eigenvalues.}
 \item{neg_eigenvalue_pct}{Numeric. Percentage of total absolute eigenvalue represented by negative eigenvalues.}
 \item{eigenvalues}{Numeric vector. All raw eigenvalues from PCoA.}
+\item{msd}{Data frame. For k = 1 to 10 axes, the mean squared deviation
+(mSD) between the trait distances and the Euclidean distances in the
+first k axes (both scaled to a maximum of 1) and their Pearson
+correlation (Maire et al. 2015). Lower mSD = more faithful space.}
 }
 }
 \description{
@@ -53,28 +64,44 @@ potential distortion from negative eigenvalues or excessive dimensionality
 reduction.
 }
 \details{
-The Gower distance is not strictly Euclidean, which means PCoA may produce
-negative eigenvalues. This function reports the full eigenvalue spectrum
-and computes a quality index so users can decide whether the functional
-space is an adequate representation of the original distance matrix.
-
-A quality below 0.80 indicates that negative eigenvalues represent more
-than 20\\% of the total variation. In such cases, consider:
+All functions of the package build the same functional space: a PCoA of
+the distances between species traits (Gower by default), keeping the
+number of axes given by \code{dim_retention}. This function shows that
+space before any analysis, with two diagnostics:
 \itemize{
-\item Reviewing the trait data for problematic variables.
-\item Using \code{correction = "sqrt"}: the square root of the Gower dissimilarity is Euclidean for complete data with constant weights (Gower 1971), so the PCoA has no negative eigenvalues. Its effect on the null-model tests has not been evaluated by simulation.
-\item Using a different distance metric (e.g., \code{"euclidean"} for purely continuous traits).
+\item \strong{Number of axes.} By default (\code{"msd"}) the number of
+axes, from 2 to 10, whose Euclidean distances best reproduce the trait
+distances (lowest mSD, Maire et al. 2015). The table \code{msd} shows
+the fidelity for each number of axes. More axes describe the traits
+better, but FRic can only be computed in communities with more species
+than axes.
+\item \strong{Quality.} The Gower distance is not strictly Euclidean, so
+the PCoA can give negative eigenvalues. The quality index is the share
+of positive eigenvalues; below 0.80, negative eigenvalues represent more
+than 20\\% of the total variation. Then review the trait data first
+(traits with many missing values, redundant or badly coded traits).
+\code{correction = "sqrt"} (square root of the Gower dissimilarity,
+Euclidean for complete data with constant weights, Gower 1971) removes
+the negative eigenvalues, but it changes the distances between species,
+so results with and without it are not comparable, and its effect on
+the null-model tests has not been evaluated by simulation.
 }
 }
 \examples{
 # Check the functional space before any analysis
 q <- assess_functional_space(birds_sim$traits)
 
-# Quality >= 0.8 is adequate. FRic can only be computed in samples with more
-# species than retained axes.
+# Number of axes kept (rule: mSD) and quality (>= 0.8 is adequate). FRic can
+# only be computed in samples with more species than retained axes.
 q
 
-# With quality < 0.8, compare with the Gower (1971) square-root correction
-assess_functional_space(birds_sim$traits, correction = "sqrt")
+# Fidelity of the space for 1 to 10 axes (lower mSD = more faithful)
+summary(q)
 
+}
+\references{
+Maire, E., Grenouillet, G., Brosse, S., & Villeger, S. (2015). How many
+dimensions are needed to accurately assess functional diversity? A
+pragmatic approach for assessing the quality of functional spaces. Global
+Ecology and Biogeography, 24, 728-740.
 }

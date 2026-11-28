@@ -10,10 +10,11 @@
 #'   \item \strong{Partition}: share of the displacement due to species shared
 #'     by both states, gained (only in the comparison) and lost (only in the
 #'     reference).
-#'   \item \strong{Entities} (optional): share of the displacement that occurs
-#'     between functional entities (their total abundances change) and within
-#'     entities (which species dominates inside each entity changes). The two
-#'     parts add up exactly to the displacement.
+#'   \item \strong{Entities} (optional, exploratory): share of the
+#'     displacement that occurs between functional entities (their total
+#'     abundances change) and within entities (which species dominates inside
+#'     each entity changes). The two parts add up exactly to the displacement.
+#'     See \code{\link{asc_entities}} for its limits.
 #' }
 #'
 #' @details
@@ -27,25 +28,39 @@
 #' and maximum across the three reference points; a wide range means the
 #' partition should be interpreted with caution.
 #'
+#' Leverage keeps only the part of each species' contribution that lies along
+#' the displacement. A species can change a lot in a direction perpendicular
+#' to the displacement (and be compensated by other species) and still have a
+#' small leverage. \code{Orthogonal} reports the size of that perpendicular
+#' part, \eqn{|| \Delta p_i (F_i - r) - Leverage_i \, u ||}, so that "small
+#' leverage" is not read as "small change": a species with small leverage
+#' and large \code{Orthogonal} changed in abundance, but along another
+#' direction of the trait space.
+#'
 #' In version 0.1.1 the reference point was the reference centroid
 #' (\code{ref = "reference"}); per-species values differ from 0.1.1 unless
 #' that option is used.
 #'
-#' @param x An object of class \code{ascfcd} or \code{ascfcd_pw}.
+#' @param x An object from \code{asc_paired} (class \code{ascent_paired}) or
+#'   \code{asc_pairwise} (class \code{ascent_pairwise}).
 #' @param ref Character. Reference point for the projections:
 #'   \code{"midpoint"} (default), \code{"reference"} or \code{"comparison"}.
 #' @param entities Optional. An object from \code{\link{asc_entities}} or a
 #'   named vector (names = species) giving each species' entity.
 #' @param ... Further arguments passed to or from other methods.
 #'
-#' @return An S3 object of class \code{ascfcd_transitions}: a list with one
+#' @return An S3 object of class \code{ascent_transitions} (it also carries the
+#'   class \code{ascfcd_transitions} of ascent 0.5.0, which will be dropped in
+#'   0.6.0): a list with one
 #'   element per contrast (or pair), each containing \code{species_leverage}
 #'   (columns \code{Species}, \code{Group}, \code{Delta_p}, \code{Projection},
-#'   \code{Leverage}; species absent from both states are omitted),
+#'   \code{Leverage}, \code{Orthogonal}; species absent from both states are
+#'   omitted),
 #'   \code{partition} (columns \code{Group}, \code{Fraction},
 #'   \code{Min_across_refs}, \code{Max_across_refs}), \code{entities}
 #'   (\code{Shift}, \code{Between}, \code{Within}, \code{Within_fraction}, or
-#'   \code{NULL}), \code{shift} and \code{ref}.
+#'   \code{NULL}; descriptive: see \code{\link{asc_entities}} for its
+#'   limits), \code{shift} and \code{ref}.
 #'
 #' @examples
 #' res <- asc_paired(birds_sim$traits, birds_sim$counts,
@@ -65,8 +80,8 @@
 #'
 #' @export
 asc_transitions <- function(x, ref = c("midpoint", "reference", "comparison"), entities = NULL, ...) {
-  if (!inherits(x, c("ascfcd", "ascfcd_pw"))) {
-    stop("Input must be of class 'ascfcd' or 'ascfcd_pw'.")
+  if (!.is_paired(x) && !.is_pairwise(x)) {
+    stop("Input must come from asc_paired() or asc_pairwise().")
   }
   ref <- match.arg(ref)
   F_mat <- x$F_space
@@ -93,7 +108,7 @@ asc_transitions <- function(x, ref = c("midpoint", "reference", "comparison"), e
          shift = main$shift, ref = ref)
   })
   names(out) <- names(x$directional_vectors)
-  class(out) <- "ascfcd_transitions"
+  class(out) <- c("ascent_transitions", "ascfcd_transitions")
   out
 }
 
@@ -108,17 +123,22 @@ asc_transitions <- function(x, ref = c("midpoint", "reference", "comparison"), e
   group <- ifelse(p_r > 0 & p_c > 0, "shared",
            ifelse(p_r == 0 & p_c > 0, "gained",
            ifelse(p_r > 0 & p_c == 0, "lost", "absent")))
+  r0 <- switch(ref, reference = Cr, comparison = Cc, midpoint = (Cr + Cc) / 2)
+  dp <- p_c - p_r
+  # size of each species' contribution vector dp_i (F_i - r0)
+  size <- abs(dp) * sqrt(rowSums(sweep(F_mat, 2, r0)^2))
   if (nv < 1e-12) {
-    proj <- rep(0, length(p_r)); lev <- rep(0, length(p_r))
+    proj <- rep(0, length(p_r)); lev <- rep(0, length(p_r)); orth <- size
   } else {
-    r0 <- switch(ref, reference = Cr, comparison = Cc, midpoint = (Cr + Cc) / 2)
     proj <- as.numeric(sweep(F_mat, 2, r0) %*% (v / nv))
-    lev <- (p_c - p_r) * proj
+    lev <- dp * proj
+    orth <- sqrt(pmax(0, size^2 - lev^2))
   }
   sums <- tapply(lev, factor(group, levels = c("shared", "gained", "lost", "absent")), sum)
   sums[is.na(sums)] <- 0
   list(by_species = data.frame(Species = rownames(F_mat), Group = group, Delta_p = p_c - p_r,
-                               Projection = proj, Leverage = lev, stringsAsFactors = FALSE),
+                               Projection = proj, Leverage = lev, Orthogonal = orth,
+                               stringsAsFactors = FALSE),
        by_group = sums[c("shared", "gained", "lost")],
        shift = nv, ref = ref)
 }
