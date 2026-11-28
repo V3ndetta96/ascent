@@ -13,10 +13,11 @@ Description: Implements the 'ASC-CFD' (Assemblage Shift Characterization -
     (individuals or replicates reassigned between communities, optionally
     only within blocks of matched samples) and a
     stratified trait-permutation null model, with a single global test when
-    many communities are compared. Functional entities (species with similar
-    traits) help detect replacement among similar species, and species-level
-    leverage identifies the taxa driving functional shifts. Supports both
-    temporal (paired) and spatial (pairwise) comparisons.
+    many communities are compared. Species-level leverage identifies the
+    taxa driving functional shifts, and functional entities (species with
+    similar traits) allow an exploratory look at replacement among similar
+    species. Supports both temporal (paired) and spatial (pairwise)
+    comparisons.
 Depends: 
     R (>= 2.10)
 License: MIT + file LICENSE
