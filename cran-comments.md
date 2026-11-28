@@ -17,4 +17,4 @@ with 0.5.0 keep working. 'ascent' has no reverse dependencies on CRAN.
 
 * Local, R 4.5.3, Windows 11, `R CMD check --as-cran`: 0 errors,
   0 warnings, 0 notes.
-* win-builder, R-devel: pending.
+* win-builder, R-devel (2026-11-17 r90926 ucrt): Status OK.
